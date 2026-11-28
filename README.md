@@ -63,6 +63,7 @@ ADOS finds drives only at start-up. If you fit a card after booting, reset and b
 | [Disk Images](Docs/Disk%20Images.md) | Using `.MGT` images on FAT drives |
 | [Hook Codes](Docs/Hooks.md) | For machine code: hooks, streams, long names, BDOS compatibility and the direct entry |
 | [Writing Commands](Docs/Writing%20Commands.md) | For machine code: writing your own ADOX commands |
+| [Examples](Examples/README.md) | Small machine code programs that use ADOS |
 | [SAM Info Format](Docs/SAM%20Info%20Format.md) | The `.info` files that hold SAM file details on FAT |
 | [Utilities](Docs/Utilities.md) | The programs on the ADOS disk: BDOS2FAT turns a BDOS drive into FAT32 with its records as disk images, MAKEBOOT makes an Atom Lite card boot ADOS, DEFAULTS changes the settings it boots with |
 
