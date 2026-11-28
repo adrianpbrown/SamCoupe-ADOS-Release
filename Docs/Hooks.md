@@ -44,7 +44,7 @@ Codes 128 to 174 are shared with SAMDOS and MasterDOS. Codes 192 and up are ADOS
 
 The system variable DOSFLG (&5BC2) is 0 if no DOS is loaded. If one is, ask it for DVAR 7, the DOS version, with hook 139. Every DOS has hook 139: it is what BASIC's `DVAR` uses, and SAMDOS, MasterDOS, BDOS and ADOS all give the address of DVAR n. Don't read DVAR 7 from a fixed place in the DOS page, because not every DOS keeps its DVARs in the same place.
 
-ADOS writes DVAR 7 as version × 10 + 50, so 60 is ADOS 1.0, 61 is ADOS 1.1, 62 is ADOS 1.2 and 63 is ADOS 1.3. That keeps it clear of SAMDOS (20), MasterDOS (42 = 2.2, 43 = 2.3), BDOS (5) and Betasoft's MasterBASIC, which changes DVAR 7 to 50 when combined with MasterDOS and 21 when combined with SAMDOS. From BASIC:
+ADOS writes DVAR 7 as version × 10 + 50, so 60 is ADOS 1.0, 61 is ADOS 1.1, 62 is ADOS 1.2, 63 is ADOS 1.3 and 64 is ADOS 1.4. That keeps it clear of SAMDOS (20), MasterDOS (42 = 2.2, 43 = 2.3), BDOS (5) and Betasoft's MasterBASIC, which changes DVAR 7 to 50 when combined with MasterDOS and 21 when combined with SAMDOS. From BASIC:
 
 ```
 IF PEEK DVAR 7 >= 61 THEN ...
@@ -99,7 +99,7 @@ Shifted:                  ; E:D:C = the address * 4
 
 Run this from section A or B, not from section C, because it pages section C over. It needs the ROM and the system variables, so a program that takes the machine over should do it first.
 
-The DOS variables DVAR 0 to 45 are laid out as in BDOS (see [BDOS compatibility](#bdos-compatibility)), and DVAR 0 to 7 mean the same as in SAMDOS and MasterDOS too, so programs that read or POKE them are safe. ADOS uses DVAR 0 as MasterDOS does: the border flashes while sectors are read or written, in colour (DVAR 0 AND 7) AND the sector number, and `POKE DVAR 0,0` turns it off. ADOS's own variables are DVAR 46 to 48: the drive timeout (46), the drive selected at boot (47) and the error setting above (48). In ADOS the DVARs are at offset &0220 of the DOS page, and, as in BDOS, the word at offset 0 holds their address as seen with the DOS page in section C (&8220). The direct entry relies on the fixed offset (see below), but programs that can use hook 139 should.
+The DOS variables DVAR 0 to 45 are laid out as in BDOS (see [BDOS compatibility](#bdos-compatibility)), and DVAR 0 to 7 mean the same as in SAMDOS and MasterDOS too, so programs that read or POKE them are safe. ADOS uses DVAR 0 as MasterDOS does: the border flashes while sectors are read or written, in colour (DVAR 0 AND 7) AND the sector number, and `POKE DVAR 0,0` turns it off. ADOS's own variables are DVAR 46 to 49: the drive timeout (46), the drive selected at boot (47), the error setting above (48) and loading ADOX at boot (49). In ADOS the DVARs are at offset &0220 of the DOS page, and, as in BDOS, the word at offset 0 holds their address as seen with the DOS page in section C (&8220). The direct entry relies on the fixed offset (see below), but programs that can use hook 139 should.
 
 ### Making sure it is ADOS
 
@@ -151,6 +151,10 @@ ADOS puts `ADOS` at offset &0212 in its page, followed by its version as two byt
 | 164 | Restore the drive head (BDOS). Does nothing | | |
 | 165 | Print a directory listing | IX = header with the name or pattern | |
 | 166 | Erase a file | IX = header with the name | |
+| 188 | The drives, into memory (needs ADOX, see [Drive information](#drive-information)) | A = buffer page, DE = offset in the page, BC = records it holds | HL' = current and default letters, BC' = records stored |
+| 189 | Make a directory, as `OPEN DIR` (needs ADOX). Error 109 if the name is there already. Check with hook 191 first | IX = header with the name (or hook 195 first) | |
+| 190 | List a folder into memory (needs ADOX, see [Listing a folder](#listing-a-folder)) | IX = header with the name or pattern, HL = position, A = buffer page and flag, DE = offset in the page, BC = records it holds | HL' = next position, BC' = records stored |
+| 191 | The ADOX extension's version, if it is loaded (see below) | | BC' = major × 256 + minor. Without ADOX, BC' is left as it was |
 | 192 | Move the stream to a position | DE:HL = position | |
 | 193 | The stream's position | | DE':HL' = position |
 | 194 | Close the stream | | |
@@ -158,11 +162,13 @@ ADOS puts `ADOS` at offset &0212 in its page, followed by its version as two byt
 
 158, 159 and 161 have the same numbers and arguments as in MasterDOS and BDOS, and 149 and 160 as in SAMDOS. The codes marked BDOS are explained under [BDOS compatibility](#bdos-compatibility). Other SAMDOS, MasterDOS and BDOS codes from 128 to 194 aren't supported yet and do nothing, as BDOS's own unused codes do. That includes SAMDOS's hooks for writing a file a piece at a time (147, 148, 150 and 152). A code below 128 or above 195 gives error 113 "Bad hook".
 
+**The ADOX extension.** A code from 128 to 195 that ADOS doesn't handle is passed to ADOX, the optional second page that `OPEN "ADOX"` loads, or ADOS as it boots (see [The ADOX extension](Commands.md#the-adox-extension)). If ADOX isn't loaded, or doesn't handle the code either, the code does nothing as before. Hook 191 tells a program whether ADOX is there: put a value in BC that isn't a version, such as 0, and if BC' comes back changed it holds ADOX's version.
+
 **Long names from BASIC.** ROM 3.0 refuses a LOAD, SAVE, VERIFY or MERGE name over 14 characters with error 18 before the DOS sees it. So ADOS puts a 32-byte routine at &4BA0 in the system page and points RST8V (&5AEE) at it. The ROM's error handler calls RST8V first. For that one error the routine hands the whole name (up to 255 characters) to ADOS through hook 195 (see [Long names](#long-names)), then sends the ROM on as if the name were 14 characters long. The next header hook (129 or 132) then uses the whole name. Every other RST 8 goes straight through. A program that uses RST8V itself replaces this, and long names from BASIC then give error 18 again. The vector and routine are put back each time hook 135 runs.
 
 ## Long names
 
-The name in a header has room for 14 characters. Hook 195 (from ADOS 1.1) gives ADOS a longer one, up to 255 characters, for the next hook that reads a header: 129 (and so 130 and 131), 132, 158, 165 or 166. It is the name BASIC would take in `LOAD`: a drive, a path and a FAT long name are all allowed, for example `D:\GAMES\Monkey Island Part 1.dat`.
+The name in a header has room for 14 characters. Hook 195 (from ADOS 1.1) gives ADOS a longer one, up to 255 characters, for the next hook that reads a header: 129 (and so 130 and 131), 132, 158, 165, 166 or ADOX's 190. It is the name BASIC would take in `LOAD`: a drive, a path and a FAT long name are all allowed, for example `D:\GAMES\Monkey Island Part 1.dat`.
 
 - **The arguments are those of hook 145:** A = the page the name is in, DE = its address as if that page were in section C (&8000-&BFFF), BC = its length. See the table below.
 - **The name in the header is then ignored**, but the rest of the header (type, addresses, length) is used as usual.
@@ -197,6 +203,138 @@ Save 10 bytes from 32768 as `D:Hook long name test.bin`, with the name assembled
 NAME:   DM   "D:Hook long name test.bin"
 NAMEEND:
 ```
+
+## Drive information
+
+Hook 188 tells a program which drive letters there are and what each one is. It reads no disk, so it is quick. It is part of [ADOX](Commands.md#the-adox-extension).
+
+> **Check for ADOX first**, with hook 191 as for [hook 190](#listing-a-folder). Without ADOX, hook 188 does nothing and BC' comes back as BC went in.
+
+| | Register | Meaning |
+|---|----------|---------|
+| In | A | The buffer's page (0-31) |
+| In | DE | Where the buffer starts in that page, 0-16383. Bits 14-15 are ignored |
+| In | BC | How many records the buffer holds (not 0). There are at most 8 drive letters |
+| Out | HL' | H = the current drive's letter, L = the default drive's (DVAR 47) |
+| Out | BC' | How many records were stored |
+
+There is one record for each drive letter, in letter order. The buffer can be in any page, as for hook 190. A buffer too small for every drive gets the first ones.
+
+Each record is 16 bytes.
+
+| Offset | Size | Holds |
+|--------|------|-------|
+| 0 | 1 | The drive letter |
+| 1 | 1 | Format: 1 SAM floppy, 2 BDOS, 3 FAT12, 4 FAT16, 5 FAT32 |
+| 2 | 1 | Interface: 0 Atom Lite, 1 Atom, 2 Trinity, 3 floppy |
+| 3 | 1 | Which drive on the interface. Atom Lite: bit 0 slave, bit 1 left bay. Atom: 0 master, 1 slave. Floppy: 0 or 1 |
+| 4 | 1 | Flags, below |
+| 5 | 1 | Physical device, 0-8. Letters with the same number are on the same drive or card |
+| 6 | 4 | Size of the volume in 512 byte sectors, low byte first |
+| 10 | 2 | BDOS: the number of records. Otherwise 0 |
+| 12 | 2 | BDOS: the current record. Otherwise 0 |
+| 14 | 2 | 0 (not used) |
+
+| Flag bit | Set when |
+|----------|----------|
+| 0 | It is the current drive |
+| 1 | The media can be removed |
+| 2 | It is read only (the card, or the disk image) |
+| 3 | The drive is inside a disk image, so it works as a SAM disk (names of 10 characters) |
+| 4 | The letter was made by `OPEN "X:" TO`, and goes at `CLOSE` |
+| 5 | It is the [BDOS drive](#the-bdos-drive), which BDOS programs see as drive 2 |
+
+- **Floppy drives** are listed with or without a disk in them. B: is only there if a second floppy drive was found.
+- **A drive inside a disk image** keeps the format and size of the FAT volume that holds the image.
+
+The example [DriveList](../Examples/DriveList/DriveList.asm) prints every drive. Hook 188 also works through the [direct entry](#listing-a-folder-directly), on the same terms as hook 190.
+
+## Listing a folder
+
+Hook 190 gives a program the contents of a folder as data: a record for each entry, with its name, whether it is a folder, its type and its length. It works on every drive: a SAM floppy, a BDOS record, a FAT drive and a disk image. It is part of [ADOX](Commands.md#the-adox-extension).
+
+> **Check for ADOX first.** Without it hook 190 does nothing, so BC' comes back as BC went in, and the program would take the buffer to be full of entries. Check for ADOS (see [Is ADOS loaded?](#is-ados-loaded)), then call hook 191 with BC = 0: BC' stays 0 if ADOX isn't loaded.
+
+| | Register | Meaning |
+|---|----------|---------|
+| In | IX | A 48-byte header with the folder or pattern in bytes 1-14, as for hook 165. Use hook 195 first for a longer name |
+| In | HL | The position: 0 for the first call, then the HL' of the call before |
+| In | A | Bits 0-4: the buffer's page. Bit 7: set to [get the types of FAT files](#types-of-fat-files). Set bits 5-6 to 0 |
+| In | DE | Where the buffer starts in that page, 0-16383. Bits 14-15 are ignored, so &8000-&BFFF works too |
+| In | BC | How many records the buffer holds (not 0) |
+| Out | HL' | The position to carry on from |
+| Out | BC' | How many records were stored. Fewer than BC means there are no more |
+
+The name works as in `DIR`: end a folder's name with `\` to list what is inside it, leave it blank for the current folder, or give a pattern such as `*.BIN`. The entries are those `DIR` shows, so hidden files and `.info` files are left out.
+
+The buffer can be in any page, paged in or not (see [Finding the page](#finding-the-page)). Records follow one another into the next page, and the next, as far as they need to, so a record can start in one page and end in the following one. Keep the buffer clear of the DOS's page and ADOX's.
+
+### The record
+
+Each record is 72 bytes, one after another in the buffer.
+
+| Offset | Size | Holds |
+|--------|------|-------|
+| 0 | 1 | Type: 16 BASIC, 17 number array, 18 string array, 19 CODE, 20 SCREEN$, **21 folder**. A file on a FAT drive is 0 unless [types are asked for](#types-of-fat-files) |
+| 1 | 1 | Flags: bit 0 protected (read only on FAT), bit 1 a disk image on a FAT drive |
+| 2 | 4 | Length in bytes, low byte first. 0 for a folder, and for SAM file types other than 16-20 |
+| 6 | 1 | The name's length |
+| 7 | 65 | The name, ending with a 0 byte |
+
+- **A folder** is type 21 on every drive.
+- **A disk image** (flag bit 1) is a file of exactly 800K. To list inside it, add its name and `\` to the path.
+- **Names** on FAT are up to 64 characters. When a pattern matches only a file's short 8.3 name, the record has the short name, as `DIR` does.
+
+### Types of FAT files
+
+FAT doesn't record a SAM type: it is kept in the file's `.info` (see [Headers on FAT drives](#headers-on-fat-drives)). Bit 7 of A says whether to read it.
+
+| Bit 7 of A | A file on a FAT drive has |
+|------------|---------------------------|
+| 0 | Type 0. The quickest listing |
+| 1 | The type its `.info` gives, or 19 (CODE) if it has none, which is how it loads |
+
+- **Slower with types.** For each file, ADOS searches the folder for its `.info`, then reads the folder again from the start to find its place. The time grows quickly with the number of files, so for a large folder consider listing with bit 7 clear and looking up only the files you need.
+- **One file's type and addresses:** call hook 129 with type 0 and the file's name. The header at &4B50 then has the type, start and run addresses. This works after a listing with either setting.
+- **SAM disks, and disk images you are inside,** always give the type, at no extra cost. Folders are always type 21.
+
+### Calling it more than once
+
+Ask for as many records as the buffer holds, and call again with the new position while BC' equals BC. Asking for several at a time is much quicker than one at a time, especially on a floppy: each call finds the folder again, and on a FAT drive reads it from the start up to the position.
+
+Other DOS work can come between calls, because the position is all that is kept. If files are saved or erased in the folder part way through, an entry may be missed or given twice. Give the header and any long name again on each call.
+
+Errors are those of `DIR`, such as a folder that isn't there, plus error 30, "Integer out of range", if BC is 0. Hook 190 also works through the [direct entry](#listing-a-folder-directly), with interrupts off.
+
+### Example
+
+List the current folder, eight entries at a time:
+
+```
+        LD   HL,0             ; start at the beginning
+NEXT:   LD   (POSITION),HL
+        LD   IX,HEADER
+        LD   DE,BUFFER        ; 8 * 72 bytes
+        LD   BC,8
+        IN   A,(251)          ; BUFFER is in section C: its page is HMPR's
+        AND  31               ; (add 128 to read .info files for the types)
+        RST  8
+        DB   190
+        EXX
+        LD   A,C              ; records stored
+        PUSH HL               ; the next position
+        EXX
+        CALL SHOW             ; deal with A records at BUFFER
+        POP  HL
+        CP   8                ; (SHOW keeps A)
+        JR   Z,NEXT           ; a full buffer: there may be more
+        ...
+HEADER: DB   0
+        DM   "              " ; 14 spaces: the current folder
+        DS   33
+```
+
+[DirList](../Examples/DirList/DirList.asm) is a complete program that checks for ADOX, lists a folder and prints each entry.
 
 ## BDOS compatibility
 
@@ -243,6 +381,7 @@ As in BDOS, the word at offset 0 of the DOS page holds the address of DVAR 0 as 
 | 46 | ADOS: drive timeout | 3 |
 | 47 | ADOS: drive selected at boot | "A" |
 | 48 | ADOS: errors back to the program | 0 |
+| 49 | ADOS: load ADOX at boot (see [Loading ADOX at boot](Commands.md#loading-adox-at-boot)) | 0 |
 
 ### Records
 
@@ -370,7 +509,7 @@ Page the DOS page into section C and call offset &0209 in it (&8209), with the h
 - **Arguments** are the hook's, in the main registers (A, HL, DE, BC, IX).
 - **Results** come back in the main registers, not the alternate ones. On success carry is clear and A = 0. On an error carry is set and A is the error number, for example 107 "File not found" or 87 "No disk". The program carries on either way.
 - **Registers:** IX, IY and the alternate registers are corrupted.
-- **Your code, your stack and the header at IX** must be in section A or B, or in section D. Section D holds the page after the DOS page (or external memory, if HMPR bit 7 is set). It can't be in section C, which holds the DOS. Hooks 145 and 161 take a page number and an offset, so their data can be in any page.
+- **Your code, your stack and the header at IX** must be in section A or B, or in section D. Section D holds the page after the DOS page (or external memory, if HMPR bit 7 is set). It can't be in section C, which holds the DOS. Hooks 145, 161, 188, 190 and 195 take a page number and an offset, so their data can be in any page.
 - **Paging (LMPR and HMPR) and the interrupt state** are as they were when it was called.
 
 These hooks can be called this way:
@@ -381,16 +520,25 @@ These hooks can be called this way:
 | 145 | Set the current drive and directory | A = page of the path, DE = its address as if that page were in section C (&8000-&BFFF), BC = length | |
 | 158 | Open a file | IX = 48-byte header: type (0 = any), then the name (14 characters, drive allowed) | DE:HL = length |
 | 161 | Read | **C = destination page**, HL = offset in it (0 to &3FFF), A = 16K pages, DE = bytes mod 16K. It carries on into the following pages. | C:DE = bytes read (C 16K pages), B:HL = where the next byte would go (B page, HL as &8000-&BFFF) |
+| 188 | The drives (see [Drive information](#drive-information)) | A = buffer page, DE = offset in the page, BC = records | H = current letter, L = default letter, BC = records stored |
+| 190 | List a folder (see [Listing a folder directly](#listing-a-folder-directly)) | IX = 48-byte header with the folder or pattern, HL = position, A = buffer page (bit 7: FAT types), DE = offset in the page, BC = records | HL = next position, BC = records stored |
 | 192 | Seek | DE:HL = position | |
 | 193 | Position | | DE:HL = position |
 | 194 | Close | | |
-| 195 | Long name for the next 132 or 158 (see [Long names](#long-names)) | As 145 | |
+| 195 | Long name for the next 132, 158 or 190 (see [Long names](#long-names)) | As 145 | |
 
 Other hooks use the system variables or the ROM, so don't call them this way.
 
+### Listing a folder directly
+
+[Hook 190](#listing-a-folder) is ADOX's (as is [hook 188](#drive-information), to which this also applies), so ADOX must be loaded before the program takes the machine over, and its page and the DOS's must be left as they are. Check with hook 191 while `RST 8` still works.
+
+- **Call it with interrupts off.** ADOX runs in section C, so section D then holds the page after ADOX's, not the page after the DOS's, and an interrupt handler there isn't seen.
+- **A listing can take a while,** most of all on a floppy, or on a card when asking for the types of FAT files.
+
 ### Paging and interrupts during a call
 
-While a direct call runs:
+While a direct call runs (hook 190 differs, as above):
 
 | Section | Holds |
 |---------|-------|

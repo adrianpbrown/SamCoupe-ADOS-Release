@@ -1,11 +1,12 @@
 # ADOS utilities
 
-The ADOS disk comes with some utility programs. Each is a separate program, not part of ADOS, and runs from BASIC under any DOS.
+The ADOS disk comes with some utility programs. Each is a separate program, not part of ADOS, and runs from BASIC. BDOS2FAT and MAKEBOOT run under any DOS (though MAKEBOOT needs ADOS to copy files); DEFAULTS needs ADOS.
 
 | Utility | What it does |
 | ------- | ------------ |
 | [BDOS2FAT](#bdos2fat) | Turns a BDOS drive into a FAT32 drive, with every record in use as an 800K disk image file |
 | [MAKEBOOT](#makeboot) | Makes an Atom Lite card boot ADOS by itself at power on, with no floppy disk |
+| [DEFAULTS](#defaults) | Default Settings: the border flash, the drive at boot, loading ADOX at boot and the drive timeout |
 
 ## BDOS2FAT
 
@@ -123,7 +124,17 @@ MAKEBOOT is on the ADOS disk. Load it from BASIC, and it starts as soon as it ha
 CLEAR 32767: LOAD "MAKEBOOT" CODE
 ```
 
-It lists the Atom Lite drives that have a card. Press a drive's number, or **N** to stop. It reads the card (only reading), shows which sectors ADOS will go in, and asks. Press **Y** to write it, or **N** to leave the card unchanged. If sector 0 already has boot code, it says so: writing replaces it.
+It lists the Atom Lite drives that have a card. Press a drive's number, or **N** to stop. It reads the card (only reading) and shows which sectors ADOS will go in. If sector 0 already has boot code, it says so: writing replaces it. It then asks whether ADOS should load the [ADOX extension](Commands.md#the-adox-extension) when it boots: press **Y** or **N**. ADOX is loaded from the card's first drive. It then offers to copy files there (below). Last, it asks before writing anything. Press **Y** to write it, or **N** to leave the card unchanged.
+
+### Copying ADOX and the commands
+
+MAKEBOOT can make the [C folder](Commands.md#commands-from-the-c-folder) on the card, and copy `ADOX` and the commands `CD`, `TYPE` and `UNZIP` to it.
+
+- **Before you start**, ADOS must be running with ADOX loaded: type `OPEN "ADOX"`, then load MAKEBOOT. Without it, MAKEBOOT says so and offers only to put ADOS on the card.
+- **The files come from the current drive** and directory: normally the ADOS disk.
+- **Press the drive letter** of the card's first drive, for example `C`. `A` or `B` copies nothing.
+- **When.** The files are copied after ADOS has been written and checked. Files of the same names are replaced.
+- **To run MAKEBOOT again** after copying, load it again.
 
 ### Booting from the card
 
@@ -138,5 +149,34 @@ Fit the AL BOOT ROM and switch on or reset. The ROM reads the card's boot sector
 
 ### Notes
 
-- To update ADOS on the card, run MAKEBOOT again: it finds its own sectors again and replaces them. On a BDOS card it finds the saved boot sector by the marker in sector 0, so the saved copy stays the real BDOS one.
+- To update ADOS on the card, or to change whether it loads ADOX, run MAKEBOOT again: it finds its own sectors again and replaces them. On a BDOS card it finds the saved boot sector by the marker in sector 0, so the saved copy stays the real BDOS one.
 - The card must not be written to by anything else while MAKEBOOT runs. Take a copy first if it holds anything you can't replace.
+
+## DEFAULTS
+
+Default Settings: changes the settings ADOS starts with when it boots from a disk. It needs ADOS, and changes ADOS 1.4 or later.
+
+### Running it
+
+DEFAULTS is on the ADOS disk. Load it from BASIC, and it starts as soon as it has loaded:
+
+```text
+CLEAR 32767: LOAD "DEFAULTS" CODE
+```
+
+It asks which drive the ADOS boot disk is in. Press its letter: **A** for floppy drive 1, or the letter of a mounted disk image or a BDOS record. Any other key stops. It then shows the ADOS version and the settings:
+
+| Key | Setting |
+| --- | ------- |
+| 1 | Border flash while sectors are read or written (DVAR 0): off, then 1 to 7 |
+| 2 | The drive selected at boot (DVAR 47): then press its letter |
+| 3 | Load the [ADOX extension](Commands.md#the-adox-extension) at boot (DVAR 49): yes or no |
+| 4 | Drive timeout (DVAR 46): 1 to 9, about 1.5 seconds each |
+
+Press **S** to save, or **Q** to leave the disk as it was. The changes take effect the next time ADOS boots from that disk.
+
+### What it changes
+
+Those bytes of the ADOS boot file, in the file's second sector. They are changed where they are, and nothing else on the disk is touched. The file isn't saved again: the ROM boots from the first sector of the disk's data area, and the boot file must stay there. If the disk doesn't boot ADOS, or its ADOS is older than 1.4, DEFAULTS says so and writes nothing.
+
+It doesn't change an Atom Lite card that boots ADOS by itself. MAKEBOOT puts ADOS there with the standard settings, and asks about ADOX.

@@ -4,7 +4,7 @@ ADOS is a single DOS for the SAM Coupé. It takes the place of SAMDOS, BDOS (Tri
 
 ADOS fits in one 16K DOS page. Its start-up code is thrown away after boot and the memory is reused for buffers, so it needs no more memory than SAMDOS.
 
-Current version: **1.3**.
+Current version: **1.4**.
 
 ## Features
 
@@ -18,6 +18,7 @@ Current version: **1.3**.
 - **Disk images on FAT**: an 800K `.MGT` file can be opened as a folder or mounted on a drive letter.
 - **Real-time clocks**: files are dated from an Atom Lite, SAMBUS or Dallas clock when one is fitted.
 - **For machine code**: file streams with seeking, long-name hooks, and a direct entry point for programs that have taken over the machine.
+- **ADOX, an optional extension**: a second page loaded with `OPEN "ADOX"` or at boot. It adds `DIR #s`, a folder listing and drive details for machine code, and commands loaded from a folder as they are used, including `TYPE` and `UNZIP`.
 
 ## Supported hardware
 
@@ -26,14 +27,14 @@ Current version: **1.3**.
 | Floppy drives 1 and 2 | 800K SAM disks | A: and B: |
 | Atom Lite (left and right bays, master and slave) | CompactFlash | C: onwards, in the order found |
 | Atom Classic (master and slave) | IDE hard drive or CompactFlash | |
-| Trinity | SD and SDHC cards | |
+| Trinity | MMC, SD and SDHC cards | |
 | Atom Lite, SAMBUS or Dallas clock | Date and time stamps | |
 
 Cards made on a PC must use an MBR partition table (or no partition table at all) and FAT16 or FAT32. GPT, exFAT and NTFS are not supported. SDHC on the Trinity has not been tested on real hardware yet.
 
 ## Getting started
 
-1. Write [Release/ADOS-1.3.mgt](Release/ADOS-1.3.mgt) to a floppy disk, or attach it as drive 1 in SimCoupe.
+1. Write [Release/ADOS-1.4.mgt](Release/ADOS-1.4.mgt) to a floppy disk, or attach it as drive 1 in SimCoupe.
 2. Press **F9** or type `BOOT`. ADOS lists the interfaces, drives and clock it found and selects a drive.
 3. Use SAM BASIC as normal:
 
@@ -45,7 +46,11 @@ LOAD "A:GAME"             load from drive A:
 COPY "A:*" TO "C:\BACKUP\"
 ```
 
-To load ADOS from another DOS or loader instead, [Release/ADOS-1.3.bin](Release/ADOS-1.3.bin) is the DOS code on its own (load address 49161), with its SAM header in `ADOS-1.3.bin.info`.
+For a FAT card, ADOX is [Release/ADOX-1.4.bin](Release/ADOX-1.4.bin) (copy it to the card as `ADOX`), and its commands are in [Release/C](Release/C) (copy the folder beside it).
+
+To load ADOS from another DOS or loader instead, [Release/ADOS-1.4.bin](Release/ADOS-1.4.bin) is the DOS code on its own (load address 49161), with its SAM header in `ADOS-1.4.bin.info`.
+
+The disk also has the ADOX extension (`OPEN "ADOX"`), its commands in the folder `C`, and the utilities.
 
 ADOS finds drives only at start-up. If you fit a card after booting, reset and boot again.
 
@@ -57,8 +62,9 @@ ADOS finds drives only at start-up. If you fit a card after booting, reset and b
 | [Commands](Docs/Commands.md) | Every BASIC command, with a quick reference |
 | [Disk Images](Docs/Disk%20Images.md) | Using `.MGT` images on FAT drives |
 | [Hook Codes](Docs/Hooks.md) | For machine code: hooks, streams, long names, BDOS compatibility and the direct entry |
+| [Writing Commands](Docs/Writing%20Commands.md) | For machine code: writing your own ADOX commands |
 | [SAM Info Format](Docs/SAM%20Info%20Format.md) | The `.info` files that hold SAM file details on FAT |
-| [Utilities](Docs/Utilities.md) | The programs on the ADOS disk: BDOS2FAT turns a BDOS drive into FAT32 with its records as disk images, MAKEBOOT makes an Atom Lite card boot ADOS |
+| [Utilities](Docs/Utilities.md) | The programs on the ADOS disk: BDOS2FAT turns a BDOS drive into FAT32 with its records as disk images, MAKEBOOT makes an Atom Lite card boot ADOS, DEFAULTS changes the settings it boots with |
 
 ## Not done yet
 

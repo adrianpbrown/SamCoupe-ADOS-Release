@@ -2,6 +2,30 @@
 
 All notable changes to ADOS for the SAM Coupé.
 
+## 1.4 (28 November 2026)
+
+A new `ADOS-1.4.mgt` disk, `ADOS-1.4.bin`, and the ADOX extension (`ADOX-1.4.bin`) with its commands in `C`. `DVAR 7` is now 64.
+
+### Added
+
+- **ADOX, an optional extension.** `OPEN "ADOX"` loads it and `CLOSE` removes it. It can also load as ADOS boots. Without it, ADOS is as before.
+- **`DIR #s`** lists to a stream, such as the printer (ADOX).
+- **Commands from the `C` folder** (ADOX): `CD`, `TYPE` and `UNZIP` are included, and you can write your own; see Docs/Writing Commands.md.
+- **Hooks for machine code** (ADOX): 188 (the drives), 189 (make a directory), 190 (list a folder) and 191 (ADOX's version).
+- **DEFAULTS**, a utility that sets the border flash, the drive at boot, loading ADOX at boot and the drive timeout.
+- **MAKEBOOT** asks whether the card should load ADOX, and can make its `C` folder and copy ADOX and the commands there.
+- **SYMBOL + Z** types `RECORD`, as in BDOS.
+
+### Changed
+
+- **Trinity cards** are set up, sized and laid out as BDOS 15t beta 6 does it. On a card set up with beta 5 the records may not be found, mainly on cards with 1024-byte blocks (typically 2GB). Not yet tested on a Trinity.
+
+### Fixed
+
+- **Files over 512K on SAM disks** now list, copy and save at their full length.
+- **Execute addresses in `.info` files** on FAT drives are now correct. Files saved with 1.3 may hold an address 16384 too high in the plain execute address item.
+- **Trinity MMC and standard SD cards** are sized correctly, so their BDOS records read properly.
+
 ## 1.3b (26 November 2026)
 
 A new `ADOS-1.3.mgt` disk and `ADOS-1.3.bin`. `DVAR 7` is still 63. If you use a floppy drive or a Gotek, download it again.

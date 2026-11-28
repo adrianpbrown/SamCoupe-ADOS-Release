@@ -13,6 +13,7 @@ For disk images, see [Disk Images](Disk%20Images.md). For machine code programs,
 | `DIR ?` | List every file on a SAM disk, in any directory |
 | `DIR 1` / `DIR 2` | List drive 1 (A:) or 2 (the BDOS card, or B:) |
 | `DIR = "X:path"` | Change the current drive and directory |
+| `DIR #s` | List to stream s, e.g. `DIR #3` to the printer (needs [ADOX](#the-adox-extension)) |
 | `PATH$` | The current drive and path, as a string |
 | `LOAD`, `SAVE`, `VERIFY` | The ROM's commands, on any drive |
 | `LOAD n` | Load file number n of the `DIR` listing (SAM disks and disk images) |
@@ -26,6 +27,9 @@ For disk images, see [Disk Images](Disk%20Images.md). For machine code programs,
 | `FORMAT "X:name"` | Make a blank disk image on a FAT drive |
 | `OPEN "X:" TO "image"` | Mount a disk image on a free drive letter |
 | `CLOSE "X:"` | Unmount it |
+| `OPEN "ADOX"` | Load the [ADOX extension](#the-adox-extension) |
+| `CLOSE` | Remove ADOX |
+| `CD name`, `TYPE "name"`, ... | [Commands from the C folder](#commands-from-the-c-folder) (needs ADOX) |
 | `RECORD` | List the named BDOS records |
 | `RECORD n` / `RECORD "name"` | Select a BDOS record |
 | `BOOT`, F9 | Load and run the `AUTO*` file |
@@ -114,6 +118,15 @@ DIR ?
 ```
 
 Lists every file on the current SAM disk, whatever directory it is in. On a FAT drive it lists the current folder only.
+
+### DIR #s
+
+```
+DIR #3                    the current directory, to the printer
+DIR #3;"D:\GAMES\"        anything DIR takes, after a ; or ,
+```
+
+Lists to stream s (0 to 15) instead of the screen. Stream 3 is the printer. The listing after it goes back to the screen. This needs the [ADOX extension](#the-adox-extension); without it `DIR #` gives "Nonsense in BASIC".
 
 ### DIR =
 
@@ -284,6 +297,8 @@ Unmounts a disk image. If the drive was the current drive, ADOS goes back to the
 
 These work on a Trinity or Atom Lite holding BDOS records. On any other drive RECORD gives error 91, "Bad device", except as noted for FAT drives below.
 
+As in BDOS, SYMBOL + Z types the `RECORD` keyword.
+
 ### RECORD
 
 ```
@@ -338,18 +353,152 @@ POKE DVAR 25,7: LOAD "D2:MENU"
 
 The AUTO file must be BASIC, CODE or SCREEN$, or you get error 94, "Wrong type". BASIC programs run from their auto-start line, as with LOAD.
 
+## The ADOX extension
+
+ADOS fits in one 16K page, because some programs expect the DOS to use only one. More commands come in ADOX, an optional second page that ADOS loads only when you ask for it: with `OPEN "ADOX"`, or as it boots. Without ADOX, ADOS is exactly as before. ADOX adds:
+
+- `DIR #s`: list to a stream, such as the printer (see [DIR #s](#dir-s))
+- Hook 188: machine code programs can find out which drives there are (see [Drive information](Hooks.md#drive-information))
+- Hook 190: machine code programs can read a folder's entries, with their types (see [Listing a folder](Hooks.md#listing-a-folder))
+- Commands of your own, loaded from a folder as they are used (see [Commands from the C folder](#commands-from-the-c-folder))
+
+### OPEN "ADOX"
+
+```
+OPEN "ADOX"
+OPEN "C:ADOX"
+```
+
+Loads ADOX from a drive, in the current directory unless the name says otherwise. If ADOX is already loaded, nothing happens, so an AUTO program can safely do `OPEN "ADOX"` every time. The errors:
+
+| Error | Meaning |
+|-------|---------|
+| 107 "File not found" | There is no file with that name |
+| 94 "Wrong type" | The file isn't ADOX for this ADOS: it was built for a different ADOS, or it is 16K or more |
+| 82 "No memory" | There is no free 16K page |
+
+Once loaded, ADOX takes a 16K page, the highest free one, kept out of BASIC's way in the same way as the DOS's own page.
+
+### CLOSE
+
+```
+CLOSE
+```
+
+`CLOSE` on its own removes ADOX. Its page is free again. Without ADOX loaded, `CLOSE` on its own gives "Nonsense in BASIC".
+
+### Loading ADOX at boot
+
+ADOS can load ADOX as it boots, with no command. Run the **DEFAULTS** utility on the release disk (`LOAD "DEFAULTS" CODE`), which also changes other settings (see [DEFAULTS](Utilities.md#defaults)). It changes DVAR 49 in the disk's ADOS boot file, and works with ADOS 1.4 or later. For an Atom Lite card that boots ADOS by itself, MAKEBOOT asks the same question when it puts ADOS on the card. Run it again to change your answer.
+
+When it boots, ADOS looks for ADOX on the current drive. If it booted from an Atom Lite card, it looks on the first drive of that card. The start-up screen says what happened:
+
+| Start-up screen | Meaning |
+|-----------------|---------|
+| `ADOX Extension: Loaded` | Loaded |
+| `ADOX Extension: Not found` | There is no ADOX file there, or it couldn't be read |
+| `ADOX Extension: Doesn't match this ADOS` | ADOX is from a different ADOS build, or is 16K or more |
+| `ADOX Extension: No memory` | No free 16K page |
+
+Whatever the message, ADOS carries on and works as normal. With loading at boot turned off, there is no ADOX Extension line.
+
+### Commands from the C folder
+
+With ADOX loaded, a command that neither BASIC nor ADOS knows is looked for in the folder **C**, in the root of the drive ADOX was loaded from. A file there with the command's name is loaded into ADOX's page and run. Type it like any other command, with its arguments separated by commas ([CD](#cd) also takes a name without quotes), on its own or in a program:
+
+```
+CD GAMES
+TYPE "D:\NOTES.TXT"
+10 FOR n=1 TO 3: TYPE "NOTE"+STR$ n: NEXT n
+```
+
+The release has three:
+
+| Command | What it does |
+|---------|--------------|
+| `CD name` | Changes the current drive and directory (see [CD](#cd)) |
+| `TYPE name$` | Shows a text file of up to about 11.5K, from any drive |
+| `UNZIP zip$ [,folder$ [,start$]]` | Lists or extracts a ZIP file (see [UNZIP](#unzip)) |
+
+How it works:
+
+- **Names.** A command's name starts with a letter and has letters, digits and `_`. It can't be a BASIC keyword. Capitals don't matter. On a SAM disk it can be up to 10 characters, on a FAT drive up to 31. The file has no extension.
+- **Arguments** are BASIC expressions separated by commas, so text goes in quotes. The ROM checks this as you type the line. CD is the exception.
+- **Your own procedures come first.** If the program has a `DEF PROC` of the same name, that runs instead.
+- **Not found.** If there is no C folder, no disk or no file of that name, you get the usual error 12, "Missing DEF PROC", which `ON ERROR` can trap.
+- **The last command is kept.** Using it again doesn't read the disk. It is read again after another command has been used, or after `CLOSE` and `OPEN "ADOX"`. So if you replace a command's file, or change disks, the old one runs until then.
+- **Your current drive and directory** are not changed by loading a command.
+
+A file in C that isn't a command, is over 12K, or was written for a newer ADOX gives error 94, "Wrong type".
+
+The release disk has the commands in its C folder. For a FAT card, copy the release's `C` folder to the root of the drive that has `ADOX`. To write a command, see [Writing Commands](Writing%20Commands.md).
+
+### CD
+
+```
+CD GAMES                  into a folder
+CD ..                     up one level
+CD \                      to the root
+CD D:\GAMES\CHAOS.MGT     another drive, and into a disk image
+CD D:                     change drive
+CD "My Games"             quotes for a name with a space
+CD "D:\"+g$               ... or for an expression
+```
+
+`CD` does what [DIR =](#dir-) does, with the same errors, but the quotes can be left out.
+
+- **Without quotes** the name is taken as it is typed, up to a space or the end of the statement. So `CD a$` goes into a folder called `a$`: to use a variable, start with a quote, as in `CD ""+a$`.
+- **Quotes are needed** for a name with a space, or with a BASIC keyword in it (such as `NEW` or `DATA`).
+- **Another statement** can follow: `CD GAMES: DIR`. The colon after a drive letter is part of the name, so `CD D:\GAMES: DIR` and `CD D: : DIR` work.
+- **Entering the line.** Names such as `..` and `D:\GAMES` aren't BASIC, so they are only accepted while ADOX is loaded. Without it the line can't be typed in. A program that already has them loads as usual.
+
+### UNZIP
+
+```
+UNZIP "D:\GAMES.ZIP"                    list what is in it
+UNZIP "D:\GAMES.ZIP","D:\GAMES"         extract it all into a folder
+UNZIP "D:\GAMES.ZIP",""                 ... into the current directory
+UNZIP "D:\GAMES.ZIP","A:OUT","docs/"    only what is in its folder docs
+```
+
+- **Folders** in the ZIP are made as they are needed, and so is the folder you extract into.
+- **Files of the same names are replaced** without asking.
+- **Third argument:** only the names starting with this are extracted, capitals ignored. They keep their full path, so the last example makes `A:OUT\docs`. End it with `/` to take just that folder.
+- **Types:** every file is saved as CODE, loading at 32768. On a FAT drive, a `.info` file in the ZIP is extracted after the others, so a file zipped with its `.info` keeps its SAM type and addresses.
+- **SAM disks:** a file name over 10 characters becomes its first 7, `~` and a number (`screenshot1.png` becomes `screens~01`), and UNZIP shows the new name. Longer folder names are cut to 10.
+- **Size:** each file is unpacked into free memory before it is saved, so it can be no bigger than the biggest block of free 16K pages.
+- **Checks:** a file is saved only if its CRC is right.
+
+A file that can't be extracted is named with the reason, and UNZIP carries on:
+
+| Message | Meaning |
+|---------|---------|
+| `CRC error`, `bad data` | The file is damaged |
+| `too big for memory` | See Size above |
+| `encrypted` | It needs a password, which UNZIP doesn't support |
+| `unknown packing` | Only stored and deflated files (the usual kinds) are supported |
+| `unsafe name` | The name would put it outside the folder, such as `..` or a drive letter |
+| `name too long` | The whole path is over 255 characters |
+
+DOS errors, such as a full or protected disk, stop UNZIP with the usual report. ZIP64 files aren't supported.
+
+### Which ADOX
+
+**ADOX must come from the same release as ADOS.** Each ADOX is built for one ADOS build and won't run with another, so update both together. The release disk has `ADOX` on it. For a FAT card, copy `ADOX-x.y.bin` from the release to the card and rename it `ADOX`, with no extension. The commands in the C folder don't depend on the build, so they carry on working with later versions of ADOS.
+
 ## Settings
 
-ADOS keeps its settings in DOS variables, read with `PEEK DVAR n` and changed with `POKE DVAR n,value`. To keep a change for the next boot, save the DOS file again after changing it.
+ADOS keeps its settings in DOS variables, read with `PEEK DVAR n` and changed with `POKE DVAR n,value`. To keep a change for the next boot, use the [DEFAULTS](Utilities.md#defaults) utility (DVAR 0, 46, 47 and 49).
 
 | DVAR | Setting | Default |
 |------|---------|---------|
 | 0 | Border flash while sectors are read or written. The colour is (DVAR 0 AND 7) AND the sector number. 0 turns the flash off | 7 |
 | 1-45 | Laid out as in BDOS, for BDOS programs: DVAR 25 is the BDOS card's current record (see [BDOS programs](#bdos-programs)). The full list is in [Hook Codes](Hooks.md#bdos-compatibility) | |
-| 7 | The version × 10 + 50 (63 is ADOS 1.3). Don't change it | 63 |
+| 7 | The version × 10 + 50 (64 is ADOS 1.4). Don't change it | 64 |
 | 46 | Drive timeout, about 1.5 seconds per unit. A floppy drive with no disk gives "No disk" after it | 3 |
 | 47 | The drive selected at boot. If there is no such drive, the first letter that has a drive is used | "A" |
 | 48 | For machine code programs only: not 0 gives hook errors back to the program instead of reporting them. See [Hook Codes](Hooks.md#getting-errors-back-instead-of-a-basic-error) | 0 |
+| 49 | Not 0: load ADOX at boot. Set it in the boot file with the DEFAULTS utility (see [Loading ADOX at boot](#loading-adox-at-boot)) | 0 |
 
 ```
 POKE DVAR 0,0             no border flash
@@ -365,7 +514,7 @@ ADOS uses the same error numbers as SAMDOS, so programs that trap DOS errors kee
 | No. | Message | Usual cause |
 |-----|---------|-------------|
 | 81 | Nonsense | A command's syntax is wrong, for example a missing TO |
-| 82 | No memory | COPY has less than 32K of free memory in one block |
+| 82 | No memory | COPY has less than 32K of free memory in one block, or `OPEN "ADOX"` has no free 16K page |
 | 83 | Bad statement | Something extra after the command |
 | 85 | Disk error | The drive reported a fault |
 | 87 | No disk | No disk or card in the drive |
