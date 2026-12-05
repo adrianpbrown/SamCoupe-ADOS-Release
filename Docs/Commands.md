@@ -9,7 +9,7 @@ For disk images, see [Disk Images](Disk%20Images.md). For machine code programs,
 | Command | What it does |
 |---------|--------------|
 | `DIR` | List the current directory |
-| `DIR "X:name"` | List a drive, a folder (end the name with `\`) or matching files |
+| `DIR "X:name"` | List a drive, a folder or matching files |
 | `DIR ?` | List every file on a SAM disk, in any directory |
 | `DIR 1` / `DIR 2` | List drive 1 (A:) or 2 (the BDOS card, or B:) |
 | `DIR = "X:path"` | Change the current drive and directory |
@@ -20,7 +20,7 @@ For disk images, see [Disk Images](Disk%20Images.md). For machine code programs,
 | `ERASE "name"` | Erase files (wildcards allowed) |
 | `RENAME "old" TO "new"` | Rename a file or directory |
 | `OPEN DIR "name"` | Make a directory |
-| `ERASE DIR "name"` | Erase an empty directory |
+| `ERASE DIR "name"` | Erase an empty directory (needs [ADOX](#the-adox-extension)) |
 | `RENAME DIR "old" TO "new"` | Rename a directory |
 | `COPY "from" TO "to"` | Copy files between any drives |
 | `COPY "A:" TO "D:X.MGT"` | Copy a whole SAM disk |
@@ -32,6 +32,7 @@ For disk images, see [Disk Images](Disk%20Images.md). For machine code programs,
 | `CD name`, `TYPE "name"`, ... | [Commands from the C folder](#commands-from-the-c-folder) (needs ADOX) |
 | `RECORD` | List the named BDOS records |
 | `RECORD n` / `RECORD "name"` | Select a BDOS record |
+| `.name` | Run a CODE file from the BDOS command record, as in BDOS 1.5 (needs [ADOX](#the-adox-extension)) |
 | `BOOT`, F9 | Load and run the `AUTO*` file |
 
 ## Drives, names and paths
@@ -73,7 +74,7 @@ On SAM disks the folders are MasterDOS directories, so a disk made by MasterDOS 
 ### File names
 
 - **SAM disks** use names of up to 10 characters, as SAMDOS and MasterDOS do.
-- **FAT drives** take long names of up to 64 characters (a longer name is cut to its first 64; a file made on a PC with a longer name can still be reached with a wildcard or its 8.3 name). Case is ignored when matching, and a file can be found by its long name or its short 8.3 name. A name can't start with `.` or contain `" * / : < > ? \ |`.
+- **FAT drives** take long names of up to 64 characters (a longer name is cut to its first 64; a file made on a PC with a longer name can still be reached with a wildcard or its 8.3 name). Case is ignored when matching, and a file can be found by its long name or its short 8.3 name. A name can't start with `.` or contain `" * / : < > ? \ |`. The SAM's `£` and `©` are saved as the PC's £ and © (in the long name; the 8.3 name has `_`), and a PC's £ and © read back as the SAM's. Other accented PC letters, which the SAM has no characters for, show as `?` — a wildcard, so `LOAD "D:caf?.txt"` still finds `café.txt`.
 - **The whole name**, drive and path included, can be up to 255 characters, in ADOS's commands and in LOAD, SAVE, VERIFY and MERGE: `SAVE "D:\PICS\HOLIDAY SNAPS.SCR" SCREEN$`. The SAM ROM on its own refuses a LOAD or SAVE name over 14 characters. ADOS takes the longer ones on ROM 3.0; with an older ROM the limit stays at 14. Tape names stay at 10.
 
 ### Wildcards
@@ -88,13 +89,13 @@ On SAM disks the folders are MasterDOS directories, so a disk made by MasterDOS 
 DIR                       the current directory
 DIR "A:"                  another drive
 DIR 1                     drive 1 (A:), as in SAMDOS and MasterDOS
-DIR "D:\GAMES\"           what is in a folder
+DIR "D:\GAMES"            what is in a folder
 DIR "D:\GAMES\CHAOS.MGT\" what is in a disk image
 DIR "*.BIN"               matching files only
 DIR "A:CHAOS*"
 ```
 
-To list what is in a folder or disk image, end the name with `\`. Without it the last part is a name to match, so `DIR "D:\GAMES"` lists just the `GAMES` entry.
+A name with no wildcards that is a folder on a FAT drive lists what is in the folder: `DIR "D:\GAMES"` is the same as `DIR "D:\GAMES\"`. Otherwise the last part is a name to match. To list what is in a disk image or a SAM directory, end the name with `\`.
 
 `DIR 1` is drive A: and `DIR 2` is `D2:`: the BDOS card in use, or B: if there is none. `DIR 0` is the current drive, and any other number gives error 103, "No drive". The number must start with a digit: use `DIR "C:"` for the other drives.
 
@@ -184,7 +185,7 @@ A file with no `.info`, such as one copied from a PC, loads as CODE at 32768. Gi
 LOAD "D:MUSIC.DAT" CODE 49152
 ```
 
-The length always comes from the file's size on the card.
+The length always comes from the file's size on the card. A file of 4 MB or more can't be loaded, as it wouldn't fit in memory, and gives error 82, "No memory". COPY copies it, and a program can read it a piece at a time with the [stream hooks](Hooks.md#streaming-a-file).
 
 ## Files and directories
 
@@ -224,6 +225,8 @@ ERASE DIR "GAMES"
 
 Erases a directory. It must be empty, or you get error 117, "Dir not empty". On a FAT drive a hidden `.info` file still counts as something in the folder.
 
+ERASE DIR is part of [ADOX](#the-adox-extension). Without ADOX loaded the editor won't accept it, and a program that already has it stops with error 29, "Not understood". To have it all the time, [load ADOX at boot](#loading-adox-at-boot).
+
 ### RENAME DIR
 
 ```
@@ -245,9 +248,9 @@ COPY "D:README.TXT" TO "D:\DOCS\"       same drive, another folder
 
 COPY works between any two drives, SAM or FAT, in either direction. If the target's name is blank or has wildcards, each file keeps its own name. Directories are not copied.
 
-While it copies, COPY shows each file's name and how far it has got, from 0% to 100%, on one line of the screen. The figure counts every sector read and written, so on a small file it can reach 99% early and then stay there until the file is finished.
+While it copies, COPY shows each file's name and how far it has got, from 0% to 100%, on one line of the screen. The figure counts every sector read and written, so on a small file it can reach 99% early and then stay there until the file is finished. The same happens on a file of more than about 1.6 GB.
 
-As in MasterDOS, a file bigger than free memory is copied in several passes: COPY reads as much as fits, writes it, and goes back for the rest, so any file can be copied whatever its size. COPY needs at least 32K of free memory in one block (16K holds a copy of the DOS while it switches between the two files); with less it gives error 82, "No memory". The more memory is free, the fewer passes it takes.
+As in MasterDOS, a file bigger than free memory is copied in several passes: COPY reads as much as fits, writes it, and goes back for the rest, so a file of any size can be copied, up to FAT's limit of 4 GB. COPY needs at least 32K of free memory in one block (16K holds a copy of the DOS while it switches between the two files); with less it gives error 82, "No memory". The more memory is free, the fewer passes it takes.
 
 The copy keeps the file's type and addresses. The copy is dated when it is made, as if it had just been saved. A PC file copied from one FAT drive to another gains a `.info`.
 
@@ -305,7 +308,7 @@ As in BDOS, SYMBOL + Z types the `RECORD` keyword.
 RECORD
 ```
 
-Lists the records that have names, with their numbers. A name is up to 16 characters, and ends early at a 0 byte: AL-BDOS ends names with zeros, BDOS pads them with spaces.
+Lists the records that have names, with their numbers. A name is up to 16 characters, and ends early at a 0 byte: AL-BDOS ends names with zeros, BDOS pads them with spaces. A machine code program can read the same list with ADOX's [hook 187](Hooks.md#bdos-record-names).
 
 ### RECORD n
 
@@ -345,6 +348,22 @@ DIR "D:"                  D: is now the BDOS card that drive 2 and the DVARs mea
 POKE DVAR 25,7: LOAD "D2:MENU"
 ```
 
+### .name
+
+```
+DPOKE DVAR 32,5           record 5 is the command record
+.mycode                   load and run MYCODE from it
+.my code                  the same: spaces are left out
+```
+
+BDOS 1.5's decimal point command, which needs [ADOX](#the-adox-extension). Keep your machine code utilities in one record of the BDOS card, the command record, and run any of them by name from wherever you are. The current drive, record and directory don't change.
+
+- **The command record** is DVAR 32, a 2-byte number set with `DPOKE`. It is a record on the BDOS card that drive 2 means (see [BDOS programs](#bdos-programs)), and its file is looked for in the record's root directory. DVAR 32 is 0 at boot, and while it is 0 you get error 114, "No record". BDOS takes 0 to mean floppy drive 1 instead.
+- **The name** runs to the end of the statement, so another statement can follow after a colon: `.mycode: PRINT "done"`. It is up to 10 characters. With no name, or a longer one, you get error 81, "Nonsense". A BASIC keyword in it, or any of `* ? / \ "`, gives error 89. There are no arguments.
+- **The file** must be CODE, saved to load somewhere from 32768 to 65535, with an execute address there, for example `SAVE "mycode" CODE 32768,1000,32768`. Otherwise you get error 94, "Wrong type".
+- **Where it runs.** As in BDOS, the file is loaded into the screen's memory, not where it was saved. 32768 becomes the start of the screen, and the execute address moves with it. Write the code so it can run at any address, and keep it no longer than the screen: 24K in modes 3 and 4. It shows on the screen while it loads, which BDOS hides.
+- **Without ADOX** a line starting with `.` gives "Nonsense in BASIC", as before.
+
 ## Booting
 
 **F9** loads and runs the file whose name starts with `AUTO` on the current drive, in the current directory. If there isn't one, nothing happens.
@@ -355,9 +374,13 @@ The AUTO file must be BASIC, CODE or SCREEN$, or you get error 94, "Wrong type".
 
 ## The ADOX extension
 
-ADOS fits in one 16K page, because some programs expect the DOS to use only one. More commands come in ADOX, an optional second page that ADOS loads only when you ask for it: with `OPEN "ADOX"`, or as it boots. Without ADOX, ADOS is exactly as before. ADOX adds:
+ADOS fits in one 16K page, because some programs expect the DOS to use only one. More commands come in ADOX, an optional second page that ADOS loads only when you ask for it: with `OPEN "ADOX"`, or as it boots. ADOX adds:
 
 - `DIR #s`: list to a stream, such as the printer (see [DIR #s](#dir-s))
+- `ERASE DIR`: erase an empty directory (see [ERASE DIR](#erase-dir))
+- `.name`: run a CODE file from the BDOS command record (see [.name](#name))
+- Hooks 184-186: machine code programs can read and write any sector of a card, hard drive or floppy by its number from the start of the device, and find out how big the device is (see [Sectors by LBA](Hooks.md#sectors-by-lba))
+- Hook 187: machine code programs can list a BDOS drive's records and their names (see [BDOS record names](Hooks.md#bdos-record-names))
 - Hook 188: machine code programs can find out which drives there are (see [Drive information](Hooks.md#drive-information))
 - Hook 190: machine code programs can read a folder's entries, with their types (see [Listing a folder](Hooks.md#listing-a-folder))
 - Commands of your own, loaded from a folder as they are used (see [Commands from the C folder](#commands-from-the-c-folder))
@@ -409,6 +432,7 @@ With ADOX loaded, a command that neither BASIC nor ADOS knows is looked for in t
 ```
 CD GAMES
 TYPE "D:\NOTES.TXT"
+TYPE "LETTER",64
 10 FOR n=1 TO 3: TYPE "NOTE"+STR$ n: NEXT n
 ```
 
@@ -417,8 +441,10 @@ The release has three:
 | Command | What it does |
 |---------|--------------|
 | `CD name` | Changes the current drive and directory (see [CD](#cd)) |
-| `TYPE name$` | Shows a text file of up to about 11.5K, from any drive |
+| `TYPE name$ [,width]` | Shows a text file of any length, from any drive. With a width, the file is fixed length lines (see below) |
 | `UNZIP zip$ [,folder$ [,start$]]` | Lists or extracts a ZIP file (see [UNZIP](#unzip)) |
+
+TYPE without a width shows CR, LF and CR LF line ends as new lines and tabs as spaces, and leaves out other control characters. Word processors such as Tasword and Outwrite, and diskzines such as SAM Prime, store text as fixed length lines padded with spaces instead, often 32, 42, 64 or 85 characters long. Give that length as the width (1 to 255) and TYPE shows each line without its trailing spaces. Every byte then takes a column, so a byte that isn't printable (under 32, or 128 and over) shows as a space. For example, `TYPE "LETTER",64` shows a 64 column document; choose a screen as wide as the lines (`MODE 3` and `CSIZE`) to see them as they were written.
 
 How it works:
 
@@ -494,7 +520,8 @@ ADOS keeps its settings in DOS variables, read with `PEEK DVAR n` and changed wi
 |------|---------|---------|
 | 0 | Border flash while sectors are read or written. The colour is (DVAR 0 AND 7) AND the sector number. 0 turns the flash off | 7 |
 | 1-45 | Laid out as in BDOS, for BDOS programs: DVAR 25 is the BDOS card's current record (see [BDOS programs](#bdos-programs)). The full list is in [Hook Codes](Hooks.md#bdos-compatibility) | |
-| 7 | The version × 10 + 50 (64 is ADOS 1.4). Don't change it | 64 |
+| 7 | The version × 10 + 50 (65 is ADOS 1.5). Don't change it | 65 |
+| 32 | The BDOS command record, for [.name](#name). A 2-byte number: set it with `DPOKE DVAR 32,n` | 0 |
 | 46 | Drive timeout, about 1.5 seconds per unit. A floppy drive with no disk gives "No disk" after it | 3 |
 | 47 | The drive selected at boot. If there is no such drive, the first letter that has a drive is used | "A" |
 | 48 | For machine code programs only: not 0 gives hook errors back to the program instead of reporting them. See [Hook Codes](Hooks.md#getting-errors-back-instead-of-a-basic-error) | 0 |
@@ -514,7 +541,7 @@ ADOS uses the same error numbers as SAMDOS, so programs that trap DOS errors kee
 | No. | Message | Usual cause |
 |-----|---------|-------------|
 | 81 | Nonsense | A command's syntax is wrong, for example a missing TO |
-| 82 | No memory | COPY has less than 32K of free memory in one block, or `OPEN "ADOX"` has no free 16K page |
+| 82 | No memory | COPY has less than 32K of free memory in one block, `OPEN "ADOX"` has no free 16K page, or LOAD of a FAT file of 4 MB or more |
 | 83 | Bad statement | Something extra after the command |
 | 85 | Disk error | The drive reported a fault |
 | 87 | No disk | No disk or card in the drive |

@@ -39,7 +39,7 @@
 <body>
 
 <h1>ADOS User Manual</h1>
-<div class="byline">Version 1.4 &middot; 27 November 2026 &middot; Adrian Brown</div>
+<div class="byline">Version 1.5 &middot; 5 December 2026 &middot; Adrian Brown</div>
 
 <h2>1. Introduction</h2>
 <p>ADOS is one DOS for the SAM Coup&eacute;. It replaces SAMDOS, BDOS (Trinity) and AL-BDOS (Atom Lite), reads and writes MasterDOS disks, and adds PC FAT16 and FAT32 cards and drives. You load it once and every drive you own is available under its own letter.</p>
@@ -71,6 +71,7 @@
 <h3>What's new</h3>
 <table>
   <tr><th>Version</th><th>Changes</th></tr>
+  <tr><td>1.5</td><td>COPY copies FAT files of any size, up to FAT&rsquo;s 4&nbsp;GB. Before, a file of 4&nbsp;MB or more was cut short with no error. Files saved to FAT can be over 32&nbsp;MB, and COPY&rsquo;s percentage is right for big files. LOAD of a FAT file of 4&nbsp;MB or more reports <code>No memory</code> instead of loading part of it. ADOX 1.1 adds <code>.name</code>, BDOS 1.5&rsquo;s decimal point command, which runs a CODE file from the BDOS command record (DVAR 32), and hook 187, which gives a program the names of a BDOS drive&rsquo;s records. ADOX hooks 184&ndash;186 read and write any sector of a card, hard drive or floppy by its number from the start of the device, and give the device&rsquo;s size. <code>ERASE DIR</code> is now part of ADOX, to make room in ADOS. Hook 190 with types is much quicker on folders of files saved by ADOS. On FAT drives the SAM&rsquo;s <code>&pound;</code> and <code>&copy;</code> in a name are saved as the PC&rsquo;s, and other accented PC letters show as <code>?</code>. <code>TYPE</code> shows files of any length, and <code>TYPE name$,width</code> shows fixed length lines, as Tasword, Outwrite and SAM Prime store them. <code>DIR "D:\GAMES"</code> lists what is in a FAT folder, without the closing <code>\</code>. MAKEBOOT gives the card&rsquo;s ADOS the border flash, drive at boot and drive timeout set by DEFAULTS on the disk ADOS booted from. Fixed: <code>DEF KEYCODE n:</code> with a DOS command in its statements no longer crashes.</td></tr>
   <tr><td>1.4</td><td>ADOX, an optional second page of commands: <code>OPEN "ADOX"</code> loads it and <code>CLOSE</code> removes it. The new DEFAULTS utility (or MAKEBOOT, for a card) makes ADOS load it as it boots, and the start-up screen then says whether it loaded. ADOX adds <code>DIR #s</code> (a directory listing sent to stream s) and hook 191 (ADOX&rsquo;s version in BC). ADOX also runs commands kept in a folder called <code>C</code>, such as <code>CD</code>, <code>TYPE</code> and <code>UNZIP</code>. DEFAULTS also sets the border flash, the drive at boot and the drive timeout, and MAKEBOOT can copy ADOX and the commands to a card. ADOX&rsquo;s hook 188 tells a program which drives there are. SYMBOL + Z types <code>RECORD</code>, as in BDOS. Trinity: cards are now set up, sized and laid out as BDOS 15t beta 6 does it, which affects some cards set up with beta 5 (see Trinity, Section 7). Fixed: on SAM disks, files over 512K now list, copy and save at their full length; the execute address in the <code>.info</code> of a file on a FAT drive is now the right one. Floppy: a faster sector transfer, so real drives and Goteks no longer fail with Lost Data (1.3b).</td></tr>
   <tr><td>1.3</td><td>A file loaded in several parts after one header carries on where it left off, instead of starting again each time. This fixes SCREEN$ files loading with the wrong palette.</td>
   <tr><td>1.2</td><td>Atom Lite cards formatted by AL-BDOS 2.x are found as BDOS cards. AL-BDOS 2.x puts a PC FAT16 boot sector on sector 0 of the card, so ADOS 1.1 took the card for a FAT drive.</td></tr>
@@ -78,7 +79,7 @@
 </table>
 
 <h3>About this manual</h3>
-<p>This manual describes ADOS version 1.4 as it stands on 28 November 2026. Features still to come are collected in Appendix C. Section 5 is the reference for every command; the other sections explain how to use them.</p>
+<p>This manual describes ADOS version 1.5 and ADOX 1.1 as they stand on 5 December 2026. Features still to come are collected in Appendix C. Section 5 is the reference for every command; the other sections explain how to use them.</p>
 <p>You should already know SAM BASIC. Where ADOS works the same as SAMDOS (for example <code>SAVE</code> and <code>LOAD</code>), this manual describes only what is different.</p>
 
 <h2 class="page">2. Getting started</h2>
@@ -87,7 +88,7 @@
 
 <h3>The start-up screen</h3>
 <p>While it starts, ADOS looks for every clock and storage interface it knows about. The screen then shows something like this:</p>
-<pre class="screen">     -= A-DOS Version 1.4 (c) 2026 by Adrian Brown =-
+<pre class="screen">     -= A-DOS Version 1.5 (c) 2026 by Adrian Brown =-
 
 Internal Memory: <span class="r">512K</span>
 External Memory: <span class="r">None Present</span>
@@ -185,7 +186,7 @@ DIR "D:"</pre>
 <h3>Names</h3>
 <ul>
   <li><b>SAM drives</b> use names of up to 10 characters, as SAMDOS and MasterDOS do. Case is ignored when ADOS looks for a file.</li>
-  <li><b>FAT drives</b> take long names of up to 64 characters, such as <code>"Manic Miner.bin"</code> (a longer name is cut to its first 64; a file made on a PC with a longer name can still be reached with a wildcard or its 8.3 name). Case is ignored, and a file can be found by its long name or its short 8.3 name (<code>MANICM~1.BIN</code>). A name cannot start with <code>.</code> or contain <code>" * / : &lt; &gt; ? \ |</code>.</li>
+  <li><b>FAT drives</b> take long names of up to 64 characters, such as <code>"Manic Miner.bin"</code> (a longer name is cut to its first 64; a file made on a PC with a longer name can still be reached with a wildcard or its 8.3 name). Case is ignored, and a file can be found by its long name or its short 8.3 name (<code>MANICM~1.BIN</code>). A name cannot start with <code>.</code> or contain <code>" * / : &lt; &gt; ? \ |</code>. The SAM&rsquo;s <code>&pound;</code> and <code>&copy;</code> are saved as the PC&rsquo;s &pound; and &copy; (in the long name; the 8.3 name has <code>_</code>), and read back. Other accented PC letters, which the SAM has no characters for, show as <code>?</code>: a wildcard, so <code>LOAD "D:caf?.txt"</code> still finds <code>caf&eacute;.txt</code>.</li>
   <li><b>The whole name</b>, drive and path included, can be up to 255 characters, in ADOS's commands and in <code>LOAD</code>, <code>SAVE</code>, <code>VERIFY</code> and <code>MERGE</code>: <code>SAVE "D:\PICS\HOLIDAY SNAPS.SCR" SCREEN$</code>. The SAM ROM on its own refuses a <code>LOAD</code> or <code>SAVE</code> name over 14 characters. ADOS takes the longer ones on ROM 3.0; with an older ROM the limit stays at 14. Tape names stay at 10.</li>
 </ul>
 
@@ -234,7 +235,8 @@ LOAD "music.bin" CODE 40000      : REM loads at 40000</pre>
   <tr><td><code>PATH$</code></td><td>The current drive and path</td><td>Yes</td><td>Yes</td></tr>
   <tr><td><code>ERASE</code></td><td>Erase files</td><td>Yes</td><td>Yes</td></tr>
   <tr><td><code>RENAME</code></td><td>Rename a file or directory</td><td>Yes</td><td>Yes</td></tr>
-  <tr><td><code>OPEN DIR</code> / <code>ERASE DIR</code></td><td>Make or erase a directory</td><td>Yes</td><td>Yes</td></tr>
+  <tr><td><code>OPEN DIR</code></td><td>Make a directory</td><td>Yes</td><td>Yes</td></tr>
+  <tr><td><code>ERASE DIR</code></td><td>Erase an empty directory (needs ADOX)</td><td>Yes</td><td>Yes</td></tr>
   <tr><td><code>COPY</code></td><td>Copy files or whole disks</td><td>Yes</td><td>Yes</td></tr>
   <tr><td><code>FORMAT</code></td><td>Make a blank disk image</td><td>&mdash;</td><td>Yes</td></tr>
   <tr><td><code>OPEN "X:" TO</code> / <code>CLOSE "X:"</code></td><td>Mount or unmount a disk image</td><td>&mdash;</td><td>Yes</td></tr>
@@ -242,12 +244,13 @@ LOAD "music.bin" CODE 40000      : REM loads at 40000</pre>
   <tr><td><code>BOOT</code>, F9</td><td>Load and run the AUTO file</td><td>Yes</td><td>Yes</td></tr>
   <tr><td><code>OPEN "ADOX"</code> / <code>CLOSE</code></td><td>Load or remove the ADOX extension</td><td>Yes</td><td>Yes</td></tr>
   <tr><td><code>DIR #s</code></td><td>List files to a stream (needs ADOX)</td><td>Yes</td><td>Yes</td></tr>
+  <tr><td><code>.name</code></td><td>Run a CODE file from the BDOS command record (needs ADOX)</td><td colspan="2">BDOS drives</td></tr>
   <tr><td><code>CD</code>, <code>TYPE</code>, <code>UNZIP</code></td><td>Commands from the C folder (need ADOX)</td><td>Yes</td><td>Yes</td></tr>
 </table>
 
 <h3>LOAD, MERGE, VERIFY</h3>
 <div class="syntax">LOAD name [CODE [address]] | [SCREEN$] | [DATA ...]<br>MERGE name<br>VERIFY name ...</div>
-<p>These work as in SAMDOS, and accept a drive and path in the name. A BASIC program saved with <code>LINE</code> runs after loading. On a FAT drive, a file with no <code>.info</code> loads as CODE (Section 4).</p>
+<p>These work as in SAMDOS, and accept a drive and path in the name. A BASIC program saved with <code>LINE</code> runs after loading. On a FAT drive, a file with no <code>.info</code> loads as CODE (Section 4). A FAT file of 4&nbsp;MB or more is too big to load, and ADOS reports <code>No memory</code>; <code>COPY</code> still copies it.</p>
 <pre>LOAD "A:INTRO"
 LOAD "\GAMES\INVADERS"
 LOAD "D:music.bin" CODE 40000
@@ -263,7 +266,7 @@ SAVE "D:\WORK\DATA.BIN" CODE 32768,4096</pre>
 
 <h3>DIR</h3>
 <div class="syntax">DIR<br>DIR name<br>DIR n<br>DIR ?</div>
-<p><code>DIR</code> lists the files in the current directory of the current drive. With a name, it lists a different drive, or only the files that match the name or a wildcard. To list what is in a directory or a disk image, end the name with <code>\</code>: <code>DIR "D:\GAMES"</code> lists just the GAMES entry, <code>DIR "D:\GAMES\"</code> lists the files in it. <code>DIR ?</code> lists every file on a SAM drive, whatever directory it is in; on a FAT drive it lists the current folder.</p>
+<p><code>DIR</code> lists the files in the current directory of the current drive. With a name, it lists a different drive, or only the files that match the name or a wildcard. A name that is a folder on a FAT drive (with no wildcards) lists what is in it: <code>DIR "D:\GAMES"</code> is the same as <code>DIR "D:\GAMES\"</code>. To list what is in a disk image or a SAM directory, end the name with <code>\</code>. <code>DIR ?</code> lists every file on a SAM drive, whatever directory it is in; on a FAT drive it lists the current folder.</p>
 <p><code>DIR n</code> lists a drive by number, as in SAMDOS and MasterDOS: <code>DIR 1</code> is A:, and <code>DIR 2</code> is the BDOS card in use, or B: if there is none. <code>DIR 0</code> is the current drive; any other number gives <code>No drive</code>.</p>
 <pre>DIR "A:"
 DIR 1
@@ -314,6 +317,7 @@ OPEN DIR "D:\WORK\SAVES"</pre>
 <h3>ERASE DIR</h3>
 <div class="syntax">ERASE DIR name</div>
 <p>Erases a directory. It must be empty, or ADOS reports <code>Dir not empty</code>. On a FAT drive a hidden <code>.info</code> file still counts as something in the folder.</p>
+<p><code>ERASE DIR</code> is part of ADOX (below). Without ADOX loaded the editor won&rsquo;t accept it, and a program that already has it stops with <code>Not understood</code>. To have it all the time, load ADOX at boot.</p>
 
 <h3>COPY</h3>
 <div class="syntax">COPY name TO name</div>
@@ -322,8 +326,8 @@ OPEN DIR "D:\WORK\SAVES"</pre>
 COPY "A:*" TO "D:\BACKUP\"              : REM every file, same names
 COPY "D:\PICS\*.SCR" TO "A:"            : REM matching files
 COPY "D:README.TXT" TO "D:\DOCS\"       : REM same drive, another folder</pre>
-<p>While it copies, COPY shows each file's name and how far it has got, from 0% to 100%. The figure counts every sector read and written, so on a small file it can reach 99% early and then stay there until the file is finished.</p>
-<p>As in MasterDOS, a file bigger than free memory is copied in several passes, so any file can be copied whatever its size. COPY needs at least 32K of free memory in one block; with less it reports <code>No memory</code>. The more memory is free, the fewer passes it takes.</p>
+<p>While it copies, COPY shows each file's name and how far it has got, from 0% to 100%. The figure counts every sector read and written, so on a small file it can reach 99% early and then stay there until the file is finished. The same happens on a file of more than about 1.6&nbsp;GB.</p>
+<p>As in MasterDOS, a file bigger than free memory is copied in several passes, so a file of any size can be copied, up to FAT&rsquo;s limit of 4&nbsp;GB. COPY needs at least 32K of free memory in one block; with less it reports <code>No memory</code>. The more memory is free, the fewer passes it takes.</p>
 <p>The copy keeps the file's type and addresses. The copy is dated when it is made, as if it had just been saved. A PC file copied from one FAT drive to another gains a <code>.info</code>.</p>
 <p><b>Whole disks.</b> If one side is only a drive letter and that drive is a SAM disk, COPY copies the whole disk, every track and sector, and shows a percentage as it goes. The target is overwritten completely.</p>
 <pre>COPY "A:" TO "B:"                 : REM floppy to floppy
@@ -352,11 +356,25 @@ RECORD 12
 RECORD "UTILITIES"</pre>
 <p>On a FAT drive, <code>RECORD "CHAOS.MGT"</code> does the same as <code>DIR = "CHAOS.MGT"</code>, and <code>RECORD 0</code> leaves the image (but not a mounted one: use <code>CLOSE</code>).</p>
 
+<h3>.name</h3>
+<div class="syntax">.name</div>
+<p>BDOS 1.5&rsquo;s decimal point command, which needs ADOX. Keep your machine code utilities in one record of the BDOS card, the command record, and run any of them by name from wherever you are. The current drive, record and directory don&rsquo;t change.</p>
+<pre>DPOKE DVAR 32,5           : REM record 5 is the command record
+.mycode                   : REM load and run MYCODE from it
+.my code                  : REM the same: spaces are left out</pre>
+<ul>
+  <li><b>The command record</b> is DVAR 32, a 2-byte number set with <code>DPOKE</code>. It is a record on the BDOS card that drive 2 means, and the file is looked for in its root directory. DVAR 32 is 0 at boot, and while it is 0 ADOS reports <code>No record</code>. (BDOS takes 0 to mean floppy drive 1 instead.)</li>
+  <li><b>The name</b> runs to the end of the statement, so another statement can follow after a colon: <code>.mycode: PRINT "done"</code>. It is up to 10 characters; with none, or a longer one, ADOS reports <code>Nonsense</code>. A BASIC keyword in it, or any of <code>* ? / \ "</code>, gives <code>Bad file name</code>. There are no arguments.</li>
+  <li><b>The file</b> must be CODE, saved to load somewhere from 32768 to 65535, with an execute address there, for example <code>SAVE "mycode" CODE 32768,1000,32768</code>. Otherwise ADOS reports <code>Wrong type</code>.</li>
+  <li><b>Where it runs.</b> As in BDOS, the file is loaded into the screen&rsquo;s memory, not where it was saved: 32768 becomes the start of the screen, and the execute address moves with it. Write the code so it can run at any address, and keep it no longer than the screen (24K in modes 3 and 4). It shows on the screen while it loads, which BDOS hides.</li>
+  <li><b>Without ADOX</b> a line starting with <code>.</code> gives <code>Nonsense in BASIC</code>, as before.</li>
+</ul>
+
 <h3>BOOT and F9</h3>
 <p>F9 loads and runs the file whose name starts with <code>AUTO</code> on the current drive, in the current directory. If there isn't one, nothing happens. <code>BOOT</code> does the same once ADOS is loaded, but reports <code>No AUTO file</code> if there isn't one. The AUTO file must be BASIC, CODE or SCREEN$; BASIC programs run from their auto-start line.</p>
 
 <h3>The ADOX extension</h3>
-<p>ADOS fits in one 16K page, because some programs expect the DOS to use only one. More commands come in ADOX, an optional second page that ADOS loads only when you ask for it. It adds <code>DIR #s</code>, commands from the <code>C</code> folder (below) and hook 190, which lists a folder for machine code programs (Appendix A).</p>
+<p>ADOS fits in one 16K page, because some programs expect the DOS to use only one. More commands come in ADOX, an optional second page that ADOS loads only when you ask for it. It adds <code>DIR #s</code>, <code>ERASE DIR</code>, <code>.name</code> (above), commands from the <code>C</code> folder (below), and hooks for machine code programs: 184&ndash;186 (sectors by LBA), 187 (BDOS record names), 188 (the drives), 189 (make a directory) and 190 (list a folder) (Appendix A). Hook 191 gives ADOX&rsquo;s version: this manual describes ADOX 1.1.</p>
 <div class="syntax">OPEN "ADOX"<br>CLOSE<br>DIR #s<br>DIR #s;name</div>
 <ul>
   <li><b><code>OPEN "ADOX"</code></b> loads the file <code>ADOX</code> from the current directory; <code>OPEN "C:ADOX"</code> names a drive. If ADOX is already loaded, nothing happens. It takes the highest free 16K page, and gives <code>File not found</code>, <code>Wrong type</code> (the file is for a different ADOS) or <code>No memory</code> if it can't load.</li>
@@ -374,7 +392,7 @@ TYPE "D:\NOTES.TXT"</pre>
 <table>
   <tr><th>Command</th><th>What it does</th></tr>
   <tr><td><code>CD name</code></td><td>Changes the current drive and directory, as <code>DIR =</code></td></tr>
-  <tr><td><code>TYPE name$</code></td><td>Shows a text file of up to about 11.5K</td></tr>
+  <tr><td><code>TYPE name$ [,width]</code></td><td>Shows a text file of any length. With a width (1 to 255), the file is fixed length lines, as Tasword, Outwrite and diskzines such as SAM Prime store them (often 32, 42, 64 or 85 wide): each is shown without its trailing spaces, e.g. <code>TYPE "LETTER",64</code></td></tr>
   <tr><td><code>UNZIP zip$ [,folder$ [,start$]]</code></td><td>Lists a ZIP file, or extracts it into a folder</td></tr>
 </table>
 <ul>
@@ -469,7 +487,7 @@ UNZIP "D:\GAMES.ZIP","A:OUT","docs/"</pre>
 <table>
   <tr><th>No.</th><th>Message</th><th>Usual cause</th></tr>
   <tr><td>81</td><td>Nonsense</td><td>A command's syntax is wrong, for example a missing <code>TO</code></td></tr>
-  <tr><td>82</td><td>No memory</td><td>COPY has less than 32K of free memory in one block</td></tr>
+  <tr><td>82</td><td>No memory</td><td>COPY has less than 32K of free memory in one block, or LOAD of a FAT file of 4&nbsp;MB or more</td></tr>
   <tr><td>83</td><td>Bad statement</td><td>Something extra after the command</td></tr>
   <tr><td>85</td><td>Disk error</td><td>The drive reported a fault</td></tr>
   <tr><td>87</td><td>No disk</td><td>No disk or card in the drive</td></tr>
@@ -486,7 +504,7 @@ UNZIP "D:\GAMES.ZIP","A:OUT","docs/"</pre>
   <tr><td>108</td><td>End of file</td><td>A file ended sooner than expected</td></tr>
   <tr><td>109</td><td>File name used</td><td>The name exists, or the file is protected</td></tr>
   <tr><td>113</td><td>Bad hook</td><td>A program called a hook ADOS doesn't know</td></tr>
-  <tr><td>114</td><td>No record</td><td>The BDOS record doesn't exist</td></tr>
+  <tr><td>114</td><td>No record</td><td>The BDOS record doesn't exist, or <code>.name</code> with no command record set (DVAR 32)</td></tr>
   <tr><td>115</td><td>Not a SAM disk</td><td>The disk isn't in a format ADOS can read, such as FAT12</td></tr>
   <tr><td>116</td><td>Dir not found</td><td>No directory with that name</td></tr>
   <tr><td>117</td><td>Dir not empty</td><td>ERASE DIR on a directory that still holds files</td></tr>
@@ -583,15 +601,15 @@ UNZIP "D:\GAMES.ZIP","A:OUT","docs/"</pre>
   <tr><td>3</td><td>Load ADOX at boot (DVAR 49): yes or no</td></tr>
   <tr><td>4</td><td>Drive timeout (DVAR 46): 1 to 9, about 1.5 seconds each</td></tr>
 </table>
-<p>The changes take effect the next time ADOS boots from that disk. It needs ADOS 1.4 or later. It doesn&rsquo;t change a card that boots ADOS by itself: for that, run MAKEBOOT.</p>
+<p>The changes take effect the next time ADOS boots from that disk. It needs ADOS 1.4 or later. It doesn&rsquo;t change a card that boots ADOS by itself: for that, boot from the disk DEFAULTS changed and run MAKEBOOT. The card&rsquo;s ADOS gets the running ADOS&rsquo;s border flash, drive at boot and drive timeout, and MAKEBOOT asks about ADOX itself.</p>
 
 <h2 class="page">Appendix A. DOS hook codes</h2>
-<p>Machine code programs call ADOS through the ROM's DOS hook codes, as with SAMDOS: put the arguments in the main registers, then <code>RST 8</code> followed by the hook code. Results come back in the alternate registers. Errors end in a BASIC error, unless DVAR 48 is set (Appendix B): then carry is set in F' and A' holds the error number. A hook from 128 to 195 that ADOS does not handle is passed to ADOX if it is loaded; otherwise, one not listed below does nothing. Check with hook 191 before calling 188, 189 or 190. Hook 195 gives a long name for the next hook that reads a header (below). A code outside 128&ndash;195 gives <code>Bad hook</code>.</p>
+<p>Machine code programs call ADOS through the ROM's DOS hook codes, as with SAMDOS: put the arguments in the main registers, then <code>RST 8</code> followed by the hook code. Results come back in the alternate registers. Errors end in a BASIC error, unless DVAR 48 is set (Appendix B): then carry is set in F' and A' holds the error number. A hook from 128 to 195 that ADOS does not handle is passed to ADOX if it is loaded; otherwise, one not listed below does nothing. Check with hook 191 before calling 187, 188, 189 or 190. Hook 195 gives a long name for the next hook that reads a header (below). A code outside 128&ndash;195 gives <code>Bad hook</code>.</p>
 <table>
   <tr><th>Code</th><th>What it does</th><th>Arguments</th><th>Results</th></tr>
   <tr><td>128</td><td>Load and run the <code>AUTO*</code> file if there is one (F9)</td><td></td><td></td></tr>
   <tr><td>129</td><td>Find a file and give its header</td><td>IX = header with type and name</td><td>Header at &amp;4B50</td></tr>
-  <tr><td>130</td><td>Load the file found by 129</td><td>HL = address (section C), C = 16K pages, DE = bytes mod 16K</td><td></td></tr>
+  <tr><td>130</td><td>Load the file found by 129</td><td>HL = address (section C), C = 16K pages, DE = bytes mod 16K. C = 255 gives <code>No memory</code> (a FAT file of 4&nbsp;MB or more)</td><td></td></tr>
   <tr><td>131</td><td>Verify it</td><td>As 130</td><td></td></tr>
   <tr><td>132</td><td>Save</td><td>IX = full 48-byte header</td><td></td></tr>
   <tr><td>134</td><td>Verify sectors (BDOS)</td><td>As 162</td><td></td></tr>
@@ -611,6 +629,10 @@ UNZIP "D:\GAMES.ZIP","A:OUT","docs/"</pre>
   <tr><td>163</td><td>Write sectors (BDOS)</td><td>As 162</td><td></td></tr>
   <tr><td>165</td><td>Print a directory listing</td><td>IX = header with the name or pattern</td><td></td></tr>
   <tr><td>166</td><td>Erase a file</td><td>IX = header with the name</td><td></td></tr>
+  <tr><td>184</td><td>A device&rsquo;s size (needs ADOX 1.1; see Sectors by LBA below)</td><td>A = device 0&ndash;8</td><td>DE':HL' = the number of 512-byte sectors</td></tr>
+  <tr><td>185</td><td>Write sectors by LBA (needs ADOX 1.1)</td><td>As 186</td><td></td></tr>
+  <tr><td>186</td><td>Read sectors by LBA (needs ADOX 1.1)</td><td>A = device 0&ndash;8, DE:HL = first sector, C = buffer page, IX = offset in the page, B = how many (0 = 256)</td><td></td></tr>
+  <tr><td>187</td><td>A BDOS drive&rsquo;s named records, into memory (needs ADOX 1.1)</td><td>IX = drive (low byte: 0 current, 2 the BDOS drive, or a letter), HL = position (0 to start), A = buffer page, DE = offset in the page, BC = records the buffer holds</td><td>HL' = next position, BC' = records stored (24 bytes each: number, flags, name)</td></tr>
   <tr><td>188</td><td>The drives, into memory (needs ADOX; see Drive information below)</td><td>A = buffer page, DE = offset in the page, BC = records the buffer holds</td><td>HL' = current (H) and default (L) drive letters, BC' = records stored (16 bytes each)</td></tr>
   <tr><td>189</td><td>Make a directory, as <code>OPEN DIR</code> (needs ADOX)</td><td>IX = header with the name</td><td></td></tr>
   <tr><td>190</td><td>List a folder into memory (needs ADOX)</td><td>IX = header with the name or pattern, HL = position (0 to start), A = buffer page (bit 7: types of FAT files), DE = offset in the page, BC = records the buffer holds</td><td>HL' = next position, BC' = records stored (72 bytes each)</td></tr>
@@ -637,7 +659,8 @@ UNZIP "D:\GAMES.ZIP","A:OUT","docs/"</pre>
   <tr><td>12&ndash;13</td><td>BDOS: the current record, otherwise 0</td></tr>
   <tr><td>14&ndash;15</td><td>0 (not used)</td></tr>
 </table>
-<p><b>Is ADOS loaded?</b> Codes 192 and up are ADOS's own, and MasterDOS crashes on unknown codes above 174, so check first. DOSFLG (&amp;5BC2) is 0 if no DOS is loaded. Otherwise read DVAR 7 through hook 139, which every DOS has (from BASIC, <code>PEEK DVAR 7</code>): ADOS holds version &times; 10 + 50 there, 64 for ADOS 1.4. To be certain it is ADOS and not another DOS using the same number, also check for the letters <code>ADOS</code> at offset &amp;0212 of the DOS page, followed by the version (major, minor). <code>Docs/Hooks.md</code> has the code for both.</p>
+<p><b>Sectors by LBA (hooks 184&ndash;186).</b> Hook 186 reads and 185 writes any sector of a device, numbered from 0 at the start of the device, whatever is on it: the partition table, a file system, or space no drive letter covers. The device is the physical device number in a hook 188 record: 0&ndash;1 Atom Lite right bay (master, slave), 2&ndash;3 left bay, 4&ndash;5 Atom, 6 Trinity, 7&ndash;8 floppy drives. Each sector is 512 bytes, one after another on through the following pages. A floppy&rsquo;s side 1 is sectors 0&ndash;799 (track &times; 10 + sector &minus; 1) and side 2 is 800&ndash;1599. Hook 184 asks the device for its size each time (a floppy is always 1600). Errors: 30 for a device over 8, <code>No drive</code> if it wasn&rsquo;t found at boot, <code>Disk error</code> past the end of the device. Writing is raw: a wrong sector number can destroy a card&rsquo;s partitions or files, and ADOS doesn&rsquo;t know what was changed, so restart after changing the file system of a drive in use. Not for direct calls. <code>Docs/Hooks.md</code> has the details.</p>
+<p><b>Is ADOS loaded?</b> Codes 192 and up are ADOS's own, and MasterDOS crashes on unknown codes above 174, so check first. DOSFLG (&amp;5BC2) is 0 if no DOS is loaded. Otherwise read DVAR 7 through hook 139, which every DOS has (from BASIC, <code>PEEK DVAR 7</code>): ADOS holds version &times; 10 + 50 there, 65 for ADOS 1.5. To be certain it is ADOS and not another DOS using the same number, also check for the letters <code>ADOS</code> at offset &amp;0212 of the DOS page, followed by the version (major, minor). <code>Docs/Hooks.md</code> has the code for both.</p>
 <p><b>Direct entry (from 1.1).</b> A program that has taken the machine over (ROM 0 paged out, the system variables reused, its own interrupts) can't use <code>RST 8</code>. Instead it pages the DOS page into section C and calls offset &amp;0209 in it, with the hook code in the byte after the call: <code>CALL &amp;8209</code> / <code>DB 161</code>. The arguments and results are the hook's, in the main registers. An error comes back to the program with carry set and A = the error number. Hooks 132, 145, 158, 161, 192&ndash;194 and 195 can be called this way, as can ADOX&rsquo;s 188 and 190 (with interrupts off); for 161, C gives the page to read into. The paging and interrupt state are as they were. Interrupts stay on except while a piece of data is copied, so an IM2 handler kept in the page after the DOS page keeps running. <code>Docs/Hooks.md</code> has the details.</p>
 <p><b>Seeking</b> reads only the sector the new position is in. On FAT it follows the cluster chain without reading the data. A SAM file whose sectors are in one run (as SAVE makes them when there is room) goes straight to the right sector. Other SAM files are read through, because each sector holds the link to the next.</p>
 <p>The ADOS source includes <code>Docs/Hooks.md</code>, with full details and a worked example.</p>
@@ -667,7 +690,8 @@ UNZIP "D:\GAMES.ZIP","A:OUT","docs/"</pre>
   <tr><th>DVAR</th><th>Address</th><th>Setting</th><th>Default</th></tr>
   <tr><td>0</td><td>&amp;4220</td><td>Border flash while reading and writing: the colour is (DVAR 0 AND 7) AND the sector number. 0 turns it off</td><td>7</td></tr>
   <tr><td>1&ndash;45</td><td>&amp;4221&ndash;&amp;424D</td><td>BDOS&rsquo;s, describing the BDOS card in use: DVAR 25 is its current record (POKE it to select another), 23 the number of records, 39&ndash;44 the date and time. <code>Docs/Hooks.md</code> lists them all</td><td>&mdash;</td></tr>
-  <tr><td>7</td><td>&amp;4227</td><td>Version &times; 10 + 50</td><td>64</td></tr>
+  <tr><td>7</td><td>&amp;4227</td><td>Version &times; 10 + 50</td><td>65</td></tr>
+  <tr><td>32</td><td>&amp;4240</td><td>The BDOS command record, for <code>.name</code> (needs ADOX). A 2-byte number: set it with <code>DPOKE DVAR 32,n</code></td><td>0</td></tr>
   <tr><td>46</td><td>&amp;424E</td><td>Drive timeout, in units of about 1.5 seconds</td><td>3</td></tr>
   <tr><td>47</td><td>&amp;424F</td><td>Drive selected at boot</td><td>"A"</td></tr>
   <tr><td>48</td><td>&amp;4250</td><td>Not 0: a failed hook gives the error back to the machine code program (carry set, A' = the error) instead of a BASIC error. For programs only; see the hook guide</td><td>0</td></tr>

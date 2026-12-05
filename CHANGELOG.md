@@ -2,6 +2,33 @@
 
 All notable changes to ADOS for the SAM Coupé.
 
+## 1.5 (5 December 2026)
+
+A new `ADOS-1.5.mgt` disk, `ADOS-1.5.bin`, and ADOX 1.1 (`ADOX-1.5.bin`) with its commands in `C`. `DVAR 7` is now 65. ADOX must come from the same release as ADOS, so update both.
+
+### Added
+
+- **`.name`** (ADOX): BDOS 1.5's decimal point command. It loads and runs a CODE file from the BDOS command record, set with `DPOKE DVAR 32,n`.
+- **Hook 187** (ADOX): a BDOS drive's named records, the list `RECORD` prints, for machine code.
+- **Hooks 184-186** (ADOX): read and write any sector of a card, hard drive or floppy by its number from the start of the device, and give the device's size. See Docs/Hooks.md, and the new DiskInfo example.
+- **`TYPE name$,width`** shows fixed length lines, as Tasword, Outwrite and SAM Prime store them.
+
+### Changed
+
+- **COPY copies FAT files of any size**, up to FAT's 4 GB. Files saved to FAT can be over 32 MB, and COPY's percentage is right for big files (over about 1.6 GB it reaches 99% early).
+- **LOAD of a FAT file of 4 MB or more** gives error 82, "No memory", instead of loading part of it. COPY and the stream hooks still read it.
+- **`ERASE DIR` is now part of ADOX**, to make room in ADOS. Without ADOX it gives "Not understood".
+- **Hook 190 with types** (bit 7 of A) is much quicker on folders of files saved by ADOS.
+- **`DIR "D:\GAMES"`** lists what is in a FAT folder, as `DIR "D:\GAMES\"` does, when the name has no wildcards.
+- **`TYPE`** shows files of any length (before, up to about 11.5K).
+- **MAKEBOOT** gives the card's ADOS the border flash, drive at boot and drive timeout of the ADOS it runs under, so settings made with DEFAULTS on the boot disk carry over to the card.
+- **FAT names:** the SAM's `£` and `©` are saved as the PC's £ and ©, and read back. Other accented PC letters show as `?`.
+
+### Fixed
+
+- **COPY of a FAT file of 4 MB or more** was cut short with no error.
+- **`DEF KEYCODE n:` with a DOS command in its statements** no longer crashes.
+
 ## 1.4 (28 November 2026)
 
 A new `ADOS-1.4.mgt` disk, `ADOS-1.4.bin`, and the ADOX extension (`ADOX-1.4.bin`) with its commands in `C`. `DVAR 7` is now 64.

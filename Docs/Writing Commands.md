@@ -2,7 +2,7 @@
 
 An ADOX command is a small machine code program in the folder **C** (see [Commands from the C folder](Commands.md#commands-from-the-c-folder)). ADOX loads it at &9000 in its own page when the command is used, and calls it. Commands call ADOX through a jump table at a fixed address, so one build of a command works with any ADOS and ADOX that have the table.
 
-The examples are [CD](../Extension/Commands/CD.asm) (a word without quotes), [TYPE](../Extension/Commands/TYPE.asm) (an argument, loading a file) and [UNZIP](../Extension/Commands/UNZIP.asm) (reading a large file in pieces, free memory, saving and making folders). Include [ADOXAPI.asm](../Extension/Commands/ADOXAPI.asm), which names everything below.
+The examples are [CD](../Extension/Commands/CD.asm) (a word without quotes), [TYPE](../Extension/Commands/TYPE.asm) (a string and an optional number, reading a file in pieces) and [UNZIP](../Extension/Commands/UNZIP.asm) (reading a large file in pieces, free memory, saving and making folders). Include [ADOXAPI.asm](../Extension/Commands/ADOXAPI.asm), which names everything below.
 
 ## The file
 

@@ -4,7 +4,7 @@ ADOS is a single DOS for the SAM Coupé. It takes the place of SAMDOS, BDOS (Tri
 
 ADOS fits in one 16K DOS page. Its start-up code is thrown away after boot and the memory is reused for buffers, so it needs no more memory than SAMDOS.
 
-Current version: **1.4**.
+Current version: **1.5**.
 
 ## Features
 
@@ -18,7 +18,7 @@ Current version: **1.4**.
 - **Disk images on FAT**: an 800K `.MGT` file can be opened as a folder or mounted on a drive letter.
 - **Real-time clocks**: files are dated from an Atom Lite, SAMBUS or Dallas clock when one is fitted.
 - **For machine code**: file streams with seeking, long-name hooks, and a direct entry point for programs that have taken over the machine.
-- **ADOX, an optional extension**: a second page loaded with `OPEN "ADOX"` or at boot. It adds `DIR #s`, a folder listing and drive details for machine code, and commands loaded from a folder as they are used, including `TYPE` and `UNZIP`.
+- **ADOX, an optional extension**: a second page loaded with `OPEN "ADOX"` or at boot. It adds `DIR #s`, `ERASE DIR`, BDOS 1.5's `.name` command, a folder listing, drive details and BDOS record names for machine code, and commands loaded from a folder as they are used, including `TYPE` and `UNZIP`.
 
 ## Supported hardware
 
@@ -34,7 +34,7 @@ Cards made on a PC must use an MBR partition table (or no partition table at all
 
 ## Getting started
 
-1. Write [Release/ADOS-1.4.mgt](Release/ADOS-1.4.mgt) to a floppy disk, or attach it as drive 1 in SimCoupe.
+1. Write [Release/ADOS-1.5.mgt](Release/ADOS-1.5.mgt) to a floppy disk, or attach it as drive 1 in SimCoupe.
 2. Press **F9** or type `BOOT`. ADOS lists the interfaces, drives and clock it found and selects a drive.
 3. Use SAM BASIC as normal:
 
@@ -46,9 +46,9 @@ LOAD "A:GAME"             load from drive A:
 COPY "A:*" TO "C:\BACKUP\"
 ```
 
-For a FAT card, ADOX is [Release/ADOX-1.4.bin](Release/ADOX-1.4.bin) (copy it to the card as `ADOX`), and its commands are in [Release/C](Release/C) (copy the folder beside it).
+For a FAT card, ADOX is [Release/ADOX-1.5.bin](Release/ADOX-1.5.bin) (copy it to the card as `ADOX`), and its commands are in [Release/C](Release/C) (copy the folder beside it).
 
-To load ADOS from another DOS or loader instead, [Release/ADOS-1.4.bin](Release/ADOS-1.4.bin) is the DOS code on its own (load address 49161), with its SAM header in `ADOS-1.4.bin.info`.
+To load ADOS from another DOS or loader instead, [Release/ADOS-1.5.bin](Release/ADOS-1.5.bin) is the DOS code on its own (load address 49161), with its SAM header in `ADOS-1.5.bin.info`.
 
 The disk also has the ADOX extension (`OPEN "ADOX"`), its commands in the folder `C`, and the utilities.
 

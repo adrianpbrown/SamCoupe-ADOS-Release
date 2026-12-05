@@ -44,7 +44,7 @@ Codes 128 to 174 are shared with SAMDOS and MasterDOS. Codes 192 and up are ADOS
 
 The system variable DOSFLG (&5BC2) is 0 if no DOS is loaded. If one is, ask it for DVAR 7, the DOS version, with hook 139. Every DOS has hook 139: it is what BASIC's `DVAR` uses, and SAMDOS, MasterDOS, BDOS and ADOS all give the address of DVAR n. Don't read DVAR 7 from a fixed place in the DOS page, because not every DOS keeps its DVARs in the same place.
 
-ADOS writes DVAR 7 as version × 10 + 50, so 60 is ADOS 1.0, 61 is ADOS 1.1, 62 is ADOS 1.2, 63 is ADOS 1.3 and 64 is ADOS 1.4. That keeps it clear of SAMDOS (20), MasterDOS (42 = 2.2, 43 = 2.3), BDOS (5) and Betasoft's MasterBASIC, which changes DVAR 7 to 50 when combined with MasterDOS and 21 when combined with SAMDOS. From BASIC:
+ADOS writes DVAR 7 as version × 10 + 50, so 60 is ADOS 1.0, 61 is ADOS 1.1, 62 is ADOS 1.2, 63 is ADOS 1.3, 64 is ADOS 1.4 and 65 is ADOS 1.5. That keeps it clear of SAMDOS (20), MasterDOS (42 = 2.2, 43 = 2.3), BDOS (5) and Betasoft's MasterBASIC, which changes DVAR 7 to 50 when combined with MasterDOS and 21 when combined with SAMDOS. From BASIC:
 
 ```
 IF PEEK DVAR 7 >= 61 THEN ...
@@ -130,7 +130,7 @@ ADOS puts `ADOS` at offset &0212 in its page, followed by its version as two byt
 |------|--------------|-----------|---------|
 | 128 | Load and run the `AUTO*` file if there is one (F9) | | |
 | 129 | Find a file and give its header | IX = header with type and name | Header at &4B50 |
-| 130 | Load the file found by 129 | HL = address (section C), C = 16K pages, DE = bytes mod 16K | |
+| 130 | Load the file found by 129 | HL = address (section C), C = 16K pages, DE = bytes mod 16K. C = 255 gives error 82 (a FAT file of 4 MB or more) | |
 | 131 | Verify it | As 130 | |
 | 132 | Save | IX = full 48-byte header | |
 | 134 | Verify sectors (BDOS) | As 162 | |
@@ -151,6 +151,10 @@ ADOS puts `ADOS` at offset &0212 in its page, followed by its version as two byt
 | 164 | Restore the drive head (BDOS). Does nothing | | |
 | 165 | Print a directory listing | IX = header with the name or pattern | |
 | 166 | Erase a file | IX = header with the name | |
+| 184 | A device's size in sectors (needs ADOX, see [Sectors by LBA](#sectors-by-lba)) | A = device 0-8 | DE':HL' = sectors |
+| 185 | Write sectors by LBA (needs ADOX, see [Sectors by LBA](#sectors-by-lba)) | As 186 | |
+| 186 | Read sectors by LBA (needs ADOX, see [Sectors by LBA](#sectors-by-lba)) | A = device 0-8, DE:HL = first sector, C = buffer page, IX = offset in the page, B = how many (0 = 256) | |
+| 187 | A BDOS drive's named records, into memory (needs ADOX, see [BDOS record names](#bdos-record-names)) | IX = drive, HL = position, A = buffer page, DE = offset in the page, BC = records it holds | HL' = next position, BC' = records stored |
 | 188 | The drives, into memory (needs ADOX, see [Drive information](#drive-information)) | A = buffer page, DE = offset in the page, BC = records it holds | HL' = current and default letters, BC' = records stored |
 | 189 | Make a directory, as `OPEN DIR` (needs ADOX). Error 109 if the name is there already. Check with hook 191 first | IX = header with the name (or hook 195 first) | |
 | 190 | List a folder into memory (needs ADOX, see [Listing a folder](#listing-a-folder)) | IX = header with the name or pattern, HL = position, A = buffer page and flag, DE = offset in the page, BC = records it holds | HL' = next position, BC' = records stored |
@@ -249,6 +253,112 @@ Each record is 16 bytes.
 
 The example [DriveList](../Examples/DriveList/DriveList.asm) prints every drive. Hook 188 also works through the [direct entry](#listing-a-folder-directly), on the same terms as hook 190.
 
+## BDOS record names
+
+Hook 187 gives a program the list that `RECORD` prints: a record for each named record on a BDOS drive, in record order. It is part of [ADOX](Commands.md#the-adox-extension). Floppy and FAT drives have no records. To find the disk images in a FAT folder, use [hook 190](#listing-a-folder).
+
+> **Check for ADOX first**, with hook 191 as for [hook 190](#listing-a-folder). ADOX 1.1 and later always have hook 187. Some copies of ADOX 1.0 have it and some don't, and the version can't tell them apart: with 1.0, if **both** HL' and BC' come back as HL and BC went in, there is no hook 187. When it is there, one of them always changes.
+
+| | Register | Meaning |
+|---|----------|---------|
+| In | IX | The drive, in the low byte (`LD IX,"C"`): 0 the current drive, 2 [the BDOS drive](#the-bdos-drive), or a drive letter. 1 is A:, as for the [sector hooks](#sectors) |
+| In | HL | The position: 0 for the first call, then the HL' of the call before |
+| In | A | The buffer's page (0-31) |
+| In | DE | Where the buffer starts in that page, 0-16383. Bits 14-15 are ignored |
+| In | BC | How many records the buffer holds (not 0) |
+| Out | HL' | The position to carry on from: the number of the last record looked at |
+| Out | BC' | How many records were stored. Fewer than BC means there are no more |
+
+Each record is 24 bytes. As for [hook 190](#listing-a-folder), the buffer can be in any page, and records carry on into the following pages.
+
+| Offset | Size | Holds |
+|--------|------|-------|
+| 0 | 2 | The record number, low byte first |
+| 2 | 1 | Flags: bit 0 protected, bit 1 the drive's current record |
+| 3 | 1 | The name's length |
+| 4 | 17 | The name, up to 16 characters, ending with a 0 byte. Trailing spaces are left off |
+| 21 | 3 | 0 (not used) |
+
+- **Records without a name are left out**, as `RECORD` leaves them out. Hook 188 gives the total number of records.
+- **Nothing is selected.** The current drive, the BDOS drive and each drive's record stay as they are. To select a record from the list, use [hook 156](#records).
+- **Errors:** "No drive" (103) if there is no such drive, "Bad device" (91) if it isn't a BDOS drive, and error 30, "Integer out of range", if BC is 0.
+- **Not for direct calls.** A direct call to 187 does nothing.
+
+## Sectors by LBA
+
+Hooks 186 and 185 read and write any sector of a card, hard drive or floppy, by its number from the start of the device (its LBA). They work whatever is on the device: the partition table, a FAT volume's boot sector, a BDOS record list, or space that no drive letter covers. Hook 184 gives the device's size. They are part of [ADOX](Commands.md#the-adox-extension).
+
+> **Check for ADOX first**, with hook 191 as for [hook 190](#listing-a-folder). ADOX 1.1 and later have hooks 184-186.
+
+> **Writing is raw.** Hook 185 writes exactly the sectors it is given. A wrong number can overwrite a card's partition table or file system and lose everything on it. ADOS doesn't know which sectors were changed, so after changing the file system of a drive it is using (its directory, FAT or partition table), restart the machine before using that drive again.
+
+The device is a physical drive, numbered as in byte 5 of a [hook 188](#drive-information) record:
+
+| Device | Is |
+|--------|----|
+| 0, 1 | Atom Lite right bay: master, slave |
+| 2, 3 | Atom Lite left bay: master, slave |
+| 4, 5 | Atom: master, slave |
+| 6 | Trinity |
+| 7, 8 | Floppy drives 1 and 2 |
+
+### Reading and writing
+
+| | Register | Meaning |
+|---|----------|---------|
+| In | A | The device, 0-8 |
+| In | DE:HL | The first sector, from 0 |
+| In | C | The buffer's page (0-31) |
+| In | IX | Where the buffer starts in that page, 0-16383. Bits 14-15 are ignored |
+| In | B | How many sectors, 1-255. 0 is 256 |
+
+- **Each sector** is 512 bytes, and goes 512 bytes on from the one before, on into the following pages, as for [hook 162](#sectors). The buffer can be in any page, paged in or not (the page for an address is worked out as for [long names](#long-names)). Keep it clear of the DOS's page and ADOX's.
+- **A floppy's sectors** are numbered as a SAM disk's: side 1's tracks 0-79 are sectors 0-799 (track × 10 + sector − 1), and side 2's are 800-1599.
+- **Nothing is selected.** The current drive and directory stay as they are, and no directory is read.
+- **Results:** none. B' comes back as 0.
+
+### The size of a device
+
+| | Register | Meaning |
+|---|----------|---------|
+| In | A | The device, 0-8 |
+| Out | DE':HL' | The number of 512 byte sectors on it. The last is this − 1 |
+
+ADOS reads the size at boot but doesn't keep it, so hook 184 asks the device each time: the Atom and Atom Lite identify the drive or card, and the Trinity reads the card's details. A floppy drive is always 1600, with or without a disk in it.
+
+### Errors
+
+| Error | When |
+|-------|------|
+| 30, "Integer out of range" | The device is over 8 |
+| 103, "No drive" | No such device was found at boot |
+| 85, "Disk error" | The device reported a fault, or the sector is past its end. On the Atom and Atom Lite, sectors from 268,435,456 (2^28) on can't be reached |
+| 87, "No disk" | There is no disk in the floppy drive |
+| 104, "Protected" | Hook 185, and the card or disk is write protected |
+
+A direct call to hooks 184-186 does nothing.
+
+### Example
+
+Read the partition table (sector 0) of the Atom Lite's card to &9000, then get the card's size:
+
+```
+        XOR  A            ; device 0: Atom Lite right bay, master
+        LD   HL,0         ; sector 0
+        LD   DE,0
+        LD   BC,1*256+1   ; 1 sector, to page 1 (32768-49151 with BASIC's paging) ...
+        LD   IX,&1000     ; ... at offset &1000, so at &9000
+        RST  8
+        DB   186
+
+        XOR  A
+        RST  8
+        DB   184
+        EXX               ; DE:HL = the card's size in sectors
+```
+
+[DiskInfo](../Examples/DiskInfo/DiskInfo.asm) is a complete program: it prints each device's size and its partition table.
+
 ## Listing a folder
 
 Hook 190 gives a program the contents of a folder as data: a record for each entry, with its name, whether it is a folder, its type and its length. It works on every drive: a SAM floppy, a BDOS record, a FAT drive and a disk image. It is part of [ADOX](Commands.md#the-adox-extension).
@@ -294,7 +404,8 @@ FAT doesn't record a SAM type: it is kept in the file's `.info` (see [Headers on
 | 0 | Type 0. The quickest listing |
 | 1 | The type its `.info` gives, or 19 (CODE) if it has none, which is how it loads |
 
-- **Slower with types.** For each file, ADOS searches the folder for its `.info`, then reads the folder again from the start to find its place. The time grows quickly with the number of files, so for a large folder consider listing with bit 7 clear and looking up only the files you need.
+- **Slower with types.** For each file, ADOS looks for its `.info`, from the file onwards first, and reads it. A file saved by ADOS has its `.info` close by, so this is quick. A file with no `.info` costs a search of the whole folder, so a large folder of files copied from a PC is much slower: consider listing it with bit 7 clear and looking up only the files you need.
+- **Ask for many records at a time** if you have the room. Each call reads the folder from its start to find its place, so fewer calls make a quicker listing.
 - **One file's type and addresses:** call hook 129 with type 0 and the file's name. The header at &4B50 then has the type, start and run addresses. This works after a listing with either setting.
 - **SAM disks, and disk images you are inside,** always give the type, at no extra cost. Folders are always type 21.
 
@@ -372,7 +483,8 @@ As in BDOS, the word at offset 0 of the DOS page holds the address of DVAR 0 as 
 | 25-26 | The current record | The BDOS drive's. POKE it to select a record: the next use of the drive takes it, from the record's root directory |
 | 27 | Write protected | 0. ADOS checks a record's protection when it writes |
 | 28-29 | Temporary record | As DVAR 25 |
-| 30-33 | Alternative record, command record | 0 (not used) |
+| 30-31 | Alternative record | 0 (not used) |
+| 32-33 | Command record | The record [.name](Commands.md#name) loads from (needs ADOX). 0 at boot: none |
 | 34 | Drive select | &E0 for a master and &F0 for a slave (LBA mode). Bit 0 is set for the Atom Lite's left bay |
 | 35-37 | `JP` to start the DOS again | Runs hook 135 again. Call it with the DOS page in section C, as in BDOS |
 | 38 | Date flags | 1 (not used) |
@@ -386,6 +498,8 @@ As in BDOS, the word at offset 0 of the DOS page holds the address of DVAR 0 as 
 ### Records
 
 Hook 156 selects a record on the BDOS drive, by number (A = 0, HL = the number) or by its 16-character name in the record list (A = 1, HL = its address, 16384-65535, read as for hook 160). As in BDOS, the BDOS drive becomes the current drive, and record 0 makes floppy drive 1 (A:) current instead. It gives "No drive" (103) if there is no BDOS card, and "No record" (114) if the record isn't there.
+
+To get the names in the record list, use ADOX's [hook 187](#bdos-record-names).
 
 ### Sectors
 
@@ -422,7 +536,7 @@ On a SAM disk the header is the one the file was saved with. On a FAT drive (see
 
 Hooks 129 and 158 both work this way, so a program can load or stream any file on any drive.
 
-The length field in the header (16K pages and the rest) holds up to 4 MB. Hook 158 also returns the full length as a 32-bit number in DE':HL', which is correct for any file size.
+The length field in the header (16K pages and the rest) holds just under 4 MB. A bigger file's header has the most it can hold, 255 pages and 16383 bytes, and hook 130 gives error 82, "No memory", for that length, so it can't be loaded by mistake as part of the file. Hook 158 returns the full length as a 32-bit number in DE':HL', which is correct for any file size, so stream a big file instead.
 
 ## Streaming a file
 

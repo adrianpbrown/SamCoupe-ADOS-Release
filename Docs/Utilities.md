@@ -149,6 +149,7 @@ Fit the AL BOOT ROM and switch on or reset. The ROM reads the card's boot sector
 
 ### Notes
 
+- **Settings.** When ADOS 1.4 or later is running, the card's ADOS gets its border flash, drive at boot and drive timeout (DVARs 0, 47 and 46), as set by [DEFAULTS](#defaults) on the disk it booted from. Under another DOS the card gets the standard settings.
 - To update ADOS on the card, or to change whether it loads ADOX, run MAKEBOOT again: it finds its own sectors again and replaces them. On a BDOS card it finds the saved boot sector by the marker in sector 0, so the saved copy stays the real BDOS one.
 - The card must not be written to by anything else while MAKEBOOT runs. Take a copy first if it holds anything you can't replace.
 
@@ -179,4 +180,4 @@ Press **S** to save, or **Q** to leave the disk as it was. The changes take effe
 
 Those bytes of the ADOS boot file, in the file's second sector. They are changed where they are, and nothing else on the disk is touched. The file isn't saved again: the ROM boots from the first sector of the disk's data area, and the boot file must stay there. If the disk doesn't boot ADOS, or its ADOS is older than 1.4, DEFAULTS says so and writes nothing.
 
-It doesn't change an Atom Lite card that boots ADOS by itself. MAKEBOOT puts ADOS there with the standard settings, and asks about ADOX.
+It doesn't change an Atom Lite card that boots ADOS by itself. MAKEBOOT gives the card's ADOS the border flash, drive at boot and drive timeout of the ADOS that is running, so boot from the disk DEFAULTS changed, then run MAKEBOOT. It asks about ADOX itself.

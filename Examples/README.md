@@ -8,6 +8,7 @@ Small machine code programs that show how to use ADOS from your own code. Each i
 | [DirList](DirList/DirList.asm) | Listing a folder from your own code, with each entry's name, type and length (needs ADOX) |
 | [DirTree](DirTree/DirTree.asm) | Walking every folder and disk image on a drive, listing all the files and folders (needs ADOX) |
 | [DriveList](DriveList/DriveList.asm) | Finding which drives there are, with each one's format, size and interface (needs ADOX) |
+| [DiskInfo](DiskInfo/DiskInfo.asm) | Reading any sector of a card or drive by its number, and asking how big the device is (needs ADOX) |
 
 ## Running
 
@@ -36,12 +37,12 @@ That disk has no DOS on it unless you give pyz80 one with `-B`.
 It prints one of these:
 
 ```
-ADOS present, version 1.4
-ADOX present, version 1.0
+ADOS present, version 1.5
+ADOX present, version 1.1
 ```
 
 ```
-ADOS present, version 1.4
+ADOS present, version 1.5
 ADOX not loaded
 ```
 
@@ -110,3 +111,21 @@ D: FAT16 20M Atom Lite right slave
   removable
 Default drive A
 ```
+
+## DiskInfo
+
+It goes through the devices 0 to 8 (the card and drive slots, as [hook 188](../Docs/Hooks.md#drive-information) numbers them). For each device that is there, it prints the size from ADOX's [hook 184](../Docs/Hooks.md#sectors-by-lba). For a card or hard drive, it then reads sector 0 with hook 186 and prints the partition table, if the sector has one. A device that isn't there gives "No drive", which the example skips, so it turns errors off with DVAR 48 while it asks. For example, with a FAT card in the Atom Lite's right master slot and a BDOS card as its slave:
+
+```
+0 Atom Lite right master: 327600 sectors
+  Type 06 at 63 size 40960
+  Type 83 at 41023 size 8192
+  Type 0F at 49215 size 278385
+1 Atom Lite right slave: 201600 sectors
+  No partition table
+7 Floppy 1: 1600 sectors
+```
+
+The sizes and sector numbers are in 512 byte sectors. The type is the partition table's byte: 06 is FAT16 and 0F is an extended partition. A BDOS card has no partition table.
+
+It only reads. Hook 185 writes sectors in the same way, but a mistake with it can wipe a card's partitions.
